@@ -15,11 +15,14 @@ export function useNotePush({
   enabled,
   connected,
   userId,
+  view,
 }: {
   noteId: string;
   enabled: boolean;
   connected: boolean;
   userId: string | undefined;
+  /** The tab you're on: you only skip notifications about the tab you're looking at. */
+  view: "document" | "files" | "chat";
 }) {
   const state = useNotifyState();
 
@@ -27,12 +30,13 @@ export function useNotePush({
   useEffect(() => {
     if (!enabled || !connected) return;
     const socket = getSocket();
-    let last: boolean | null = null;
+    let last: string | null = null;
     function report() {
       const looking = !pageIsAway();
-      if (looking === last) return;
-      last = looking;
-      socket.emit("note:looking", { noteId, looking });
+      const key = `${looking}|${view}`;
+      if (key === last) return;
+      last = key;
+      socket.emit("note:looking", { noteId, looking, view });
     }
     report();
     // Becoming idle has no event: check now and then, and report activity as soon as it happens.
@@ -58,7 +62,7 @@ export function useNotePush({
       document.removeEventListener("visibilitychange", report);
       window.removeEventListener("pagehide", report);
     };
-  }, [noteId, enabled, connected]);
+  }, [noteId, enabled, connected, view]);
 
   // Subscribe while notifications are on; unsubscribe this note when they're turned off.
   useEffect(() => {

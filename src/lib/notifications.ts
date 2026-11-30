@@ -151,7 +151,7 @@ const ASKED_KEY = "shareanything:notifications-asked";
 /**
  * Asks for permission once, the first time someone opens Chat (call it from a click,
  * which browsers require). Returns null if we've asked before or there's nothing to ask.
- * After that, the bell in Chat is how people change it.
+ * After that, the bell in the top header is how people change it.
  */
 export async function askOnceForNotifications(): Promise<EnableResult | null> {
   try {
@@ -271,8 +271,9 @@ export async function sendTestNotification(
  * Shows a notification if they're turned on and the page isn't in front.
  * `tag` groups notifications of one kind (a new one replaces the old one but still alerts).
  */
-export function notifyIfAway(options: ShowOptions) {
-  if (getNotifyState() !== "on" || !pageIsAway()) return;
+export function notifyIfAway(options: ShowOptions, { elsewhereInApp = false }: { elsewhereInApp?: boolean } = {}) {
+  // Also notify when the page is open but on a different tab of the note (e.g. Document while a chat comes in).
+  if (getNotifyState() !== "on" || (!pageIsAway() && !elsewhereInApp)) return;
   // Chat and file notifications come from the server when push works; don't show them twice.
   const [kind, noteId] = options.tag.split(":");
   if ((kind === "chat" || kind === "files") && pushNotes.has(noteId)) return;

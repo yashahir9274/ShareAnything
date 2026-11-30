@@ -17,6 +17,7 @@ import { MediaManager } from "@/components/media/media-manager";
 import { NoteShell } from "@/components/note-shell";
 import { ProtectDialog, describeMinutes } from "@/components/protect-dialog";
 import { ThemeMenu } from "@/components/theme-menu";
+import { NotificationMenu } from "@/components/chat/notification-menu";
 import { Brand } from "@/components/logo";
 import { RichTextEditor, type EditorStats } from "@/components/rich-text-editor";
 import { META_FIELD, TITLE_FIELD } from "@/lib/editor-extensions";
@@ -134,9 +135,9 @@ export function Notepad({ noteId }: NotepadProps) {
   const askNotificationsOnce = useCallback(async () => {
     const result = await askOnceForNotifications();
     if (result === "on") {
-      showNotice("Notifications are on. You can turn them off with the bell in Chat.");
+      showNotice("Notifications are on. You can turn them off with the bell at the top.");
     } else if (result && result !== "unsupported") {
-      showNotice("Notifications are off. Turn them on any time with the bell in Chat.");
+      showNotice("Notifications are off. Turn them on any time with the bell at the top.");
     }
   }, [showNotice]);
 
@@ -175,7 +176,7 @@ export function Notepad({ noteId }: NotepadProps) {
         tag: `chat:${noteId}`,
         url: viewUrl("chat"),
         onClick: () => setView("chat"),
-      });
+      }, { elsewhereInApp: viewRef.current !== "chat" });
     },
     [noteId, setView, viewUrl],
   );
@@ -191,7 +192,7 @@ export function Notepad({ noteId }: NotepadProps) {
         tag: `files:${noteId}`,
         url: viewUrl("files"),
         onClick: () => setView("files"),
-      });
+      }, { elsewhereInApp: viewRef.current !== "files" });
     },
     [noteId, setView, viewUrl],
   );
@@ -199,7 +200,7 @@ export function Notepad({ noteId }: NotepadProps) {
   const filesState = useNoteFiles(noteId, access === "open", connected, onOthersUpload);
   const { upload } = filesState;
   const chat = useNoteChat({ noteId, enabled: access === "open", connected, identity, onMessage: onChatMessage });
-  useNotePush({ noteId, enabled: access === "open", connected, userId: identity?.id });
+  useNotePush({ noteId, enabled: access === "open", connected, userId: identity?.id, view });
 
   // Someone else edited the document while you're away: at most one notification per 5 minutes.
   const lastDocNotify = useRef(0);
@@ -356,6 +357,7 @@ export function Notepad({ noteId }: NotepadProps) {
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeMenu />
+          <NotificationMenu noteId={noteId} userId={identity?.id} />
           <button
             type="button"
             onClick={() => void createFreshNote()}

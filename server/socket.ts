@@ -53,8 +53,8 @@ type SocketData = {
   grants: Map<string, number | null>;
   /** "Lock again after" timers per note. */
   timers: Map<string, NodeJS.Timeout>;
-  /** Notes this connection is looking at right now (page visible and focused). */
-  looking: Set<string>;
+  /** Notes this connection is looking at right now, and which tab (chat / files / document). */
+  looking: Map<string, string>;
 };
 
 /** setTimeout can't wait longer than ~24.8 days; longer waits re-check when they fire. */
@@ -145,13 +145,17 @@ export function attachSocketServer(httpServer: HttpServer) {
 
   // ---- push notifications (people who aren't looking at the note) ----
   /** People with the note open and in front of them: they see it live, so no push. */
-  async function lookingUserIds(noteId: string) {
+  /**
+   * People who are looking at the very tab this notification is about (Chat for messages,
+   * Files for files): they see it live, so no push. On another tab of the note, they still get one.
+   */
+  async function lookingUserIds(noteId: string, kind: "chat" | "files") {
     const ids = new Set<string>();
     const entries = presence.get(noteId);
     if (!entries) return ids;
     for (const other of (await io.in(roomName(noteId)).fetchSockets()) as unknown as AppSocket[]) {
       const user = entries.get(other.id);
-      if (user && other.data.looking?.has(noteId)) ids.add(user.id);
+      if (user && other.data.looking?.get(noteId) === kind) ids.add(user.id);
     }
     return ids;
   }
@@ -164,7 +168,7 @@ export function attachSocketServer(httpServer: HttpServer) {
     audience: { only?: Set<string>; skip?: Set<string> } = {},
   ) {
     try {
-      const skip = await lookingUserIds(noteId);
+      const skip = await lookingUserIds(noteId, kind);
       if (actorId) skip.add(actorId);
       for (const id of audience.skip ?? []) skip.add(id);
       const label = await noteLabel(noteId);
@@ -268,7 +272,7 @@ export function attachSocketServer(httpServer: HttpServer) {
     socket.data.access = new Set();
     socket.data.grants = new Map();
     socket.data.timers = new Map();
-    socket.data.looking = new Set();
+    socket.data.looking = new Map();
     // Only trust X-Forwarded-For behind your own reverse proxy (TRUST_PROXY=1); otherwise
     // anyone could send a fake one to dodge the unlock rate limit.
     const forwarded =
@@ -610,9 +614,10 @@ export function attachSocketServer(httpServer: HttpServer) {
       socket.to(roomName(input.noteId)).emit("note:typing", { noteId: input.noteId, user } satisfies TypingEvent);
     });
 
-    socket.on("note:looking", (input: { noteId?: unknown; looking?: unknown }) => {
+    socket.on("note:looking", (input: { noteId?: unknown; looking?: unknown; view?: unknown }) => {
       if (!hasAccess(socket, input?.noteId)) return;
-      if (input.looking === true) socket.data.looking.add(input.noteId);
+      const view = input.view === "chat" || input.view === "files" || input.view === "document" ? input.view : "document";
+      if (input.looking === true) socket.data.looking.set(input.noteId, view);
       else socket.data.looking.delete(input.noteId);
     });
 

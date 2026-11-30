@@ -19,7 +19,6 @@ import { CHAT_LIMITS, type ChatMessage, type ChatUser } from "@/lib/chat";
 import { fileRawUrl, formatBytes, type NoteFile } from "@/lib/files";
 import { MessageAttachments, PendingAttachments, type PendingAttachment } from "./chat-attachments";
 import { EmojiPicker } from "./emoji-picker";
-import { NotificationMenu } from "./notification-menu";
 import { SafeViewToggle } from "./blurred-media";
 import { GifMessage } from "./gif-picker";
 import type { ChatGif } from "@/lib/gifs";
@@ -621,7 +620,6 @@ export function ChatPanel({
             </button>
           ) : null}
           <SafeViewToggle />
-          <NotificationMenu noteId={noteId} userId={identity?.id} />
         </div>
       </div>
 

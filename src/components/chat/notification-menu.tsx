@@ -25,7 +25,7 @@ const TIPS = [
 ];
 
 /**
- * The bell in Chat. Off → asks permission and turns on. On / blocked → a small panel with
+ * The bell in the top header (notifications cover every tab: chat, files and document edits). Off → asks permission and turns on. On / blocked → a small panel with
  * status, a real test notification, troubleshooting tips and "turn off".
  */
 export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: string }) {
@@ -102,12 +102,12 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
         aria-label={label}
         aria-haspopup={on || blocked ? "dialog" : undefined}
         aria-expanded={on || blocked ? open : undefined}
-        className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition sm:px-3 ${
+        className={`inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-medium transition ${
           on
-            ? "bg-teal-soft text-teal"
+            ? "border-teal/30 bg-teal-soft text-teal"
             : blocked
-              ? "bg-surface text-danger"
-              : "bg-surface text-ink-muted hover:text-ink"
+              ? "border-danger/30 bg-surface/85 text-danger"
+              : "border-line bg-surface/85 text-ink hover:border-ink/20 hover:bg-surface"
         }`}
       >
         <BellIcon off={!on} />
@@ -118,7 +118,7 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-3 text-left shadow-[0_18px_48px_rgba(11,20,32,0.2)] animate-fade-up"
+          className="fixed inset-x-3 top-[4.5rem] z-30 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[20rem] rounded-2xl border border-line bg-surface p-3 text-left shadow-[0_18px_48px_rgba(11,20,32,0.2)] animate-fade-up"
         >
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
             <span className={`h-2 w-2 rounded-full ${on ? "bg-teal" : "bg-danger"}`} />

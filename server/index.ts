@@ -8,6 +8,7 @@ import { handleManifestRequest } from "./manifest-http";
 import { handleFileRequest } from "./file-http";
 import { handleNewNoteRequest } from "./new-note-http";
 import { flushAllNotes } from "./note-store";
+import { flushSeen } from "./seen-store";
 import { attachSocketServer } from "./socket";
 
 // One process, one port: Next.js pages/API and Socket.io share an origin,
@@ -75,7 +76,7 @@ app
         forceExit.unref();
         io.close();
         httpServer.close();
-        void flushAllNotes().finally(() => process.exit(0));
+        void Promise.all([flushAllNotes(), flushSeen()]).finally(() => process.exit(0));
       });
     }
   })

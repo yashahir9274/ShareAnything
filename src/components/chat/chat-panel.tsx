@@ -15,7 +15,8 @@ import {
 import { useDialogs } from "@/components/dialogs";
 import { FilePreview } from "@/components/media/file-preview";
 import { Modal } from "@/components/media/modal";
-import { CHAT_LIMITS, type ChatMessage, type ChatUser } from "@/lib/chat";
+import { CHAT_LIMITS, type AwayUser, type ChatMessage, type ChatUser } from "@/lib/chat";
+import { PeoplePanel } from "./people-panel";
 import { fileRawUrl, formatBytes, type NoteFile } from "@/lib/files";
 import { MessageAttachments, PendingAttachments, type PendingAttachment } from "./chat-attachments";
 import { EmojiPicker } from "./emoji-picker";
@@ -36,12 +37,14 @@ import {
   type MessageMenuItem,
 } from "./message-extras";
 import { setIdentityName, type Identity } from "@/lib/identity";
-import { Avatar, AvatarStack } from "./avatars";
+import { Avatar } from "./avatars";
 
 type ChatPanelProps = {
   messages: ChatMessage[];
   loaded: boolean;
   online: ChatUser[];
+  /** People who were here recently (last seen, notified or not). */
+  away: AwayUser[];
   typing: ChatUser[];
   identity: Identity | null;
   onSend: (
@@ -90,6 +93,7 @@ export function ChatPanel({
   messages,
   loaded,
   online,
+  away,
   typing,
   identity,
   onSend,
@@ -160,19 +164,24 @@ export function ChatPanel({
   const people = useMemo(() => {
     const list = new Map<string, MentionOption>();
     for (const user of online) if (user.id !== identity?.id) list.set(user.id, { user, online: true });
+    for (const entry of away) {
+      if (entry.user.id !== identity?.id && !list.has(entry.user.id)) {
+        list.set(entry.user.id, { user: entry.user, online: false, notified: entry.notified });
+      }
+    }
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const author = messages[i].author;
       if (author.id !== identity?.id && !list.has(author.id)) list.set(author.id, { user: author, online: false });
     }
     return [...list.values()];
-  }, [online, messages, identity?.id]);
+  }, [online, away, messages, identity?.id]);
   const suggestions: MentionOption[] = useMemo(() => {
     if (!mention) return [];
     const q = mention.query.toLowerCase();
     const matched = matchMentions(
-      people.map((option) => ({ ...option.user, online: option.online })),
+      people.map((option) => ({ ...option.user, online: option.online, notified: option.notified })),
       mention.query,
-    ).map(({ online: isOnline, ...user }) => ({ user, online: isOnline }));
+    ).map(({ online: isOnline, notified, ...user }) => ({ user, online: isOnline, notified }));
     const everyone: MentionOption = { user: { id: EVERYONE_ID, name: "everyone", color: "" }, online: true };
     const wantsEveryone = !/\s/.test(q) && ("everyone".startsWith(q) || (q.length > 0 && "all".startsWith(q)));
     if (!wantsEveryone) return matched;
@@ -189,6 +198,9 @@ export function ChatPanel({
   /** The message being deleted, and how old it was when you chose Delete. */
   const [deleting, setDeleting] = useState<{ message: ChatMessage; age: number } | null>(null);
   const hidden = useHiddenMessages(noteId);
+  /** "Sam is away — they'll get a notification", shown briefly after mentioning someone who's away. */
+  const [awayHint, setAwayHint] = useState("");
+  const awayHintTimer = useRef<number | undefined>(undefined);
 
   function updateShortcode(value: string, caret: number | null) {
     const next = caret === null ? null : findShortcodeQuery(value, caret);
@@ -484,7 +496,26 @@ export function ChatPanel({
     setSending(true);
     setError("");
     stickToBottom.current = true;
-    const problem = await onSend(text, readyIds, mentionsIn(text), replyTo?.id);
+    const mentioned = mentionsIn(text);
+    const problem = await onSend(text, readyIds, mentioned, replyTo?.id);
+    if (!problem) {
+      const awayMentioned = mentioned
+        .map((user) => people.find((p) => p.user.id === user.id))
+        .filter((p): p is MentionOption => Boolean(p && !p.online));
+      if (awayMentioned.length) {
+        const first = awayMentioned[0];
+        const names = awayMentioned.map((p) => p.user.name.split(/\s+/)[0]);
+        const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+        const allNotified = awayMentioned.every((p) => p.notified);
+        setAwayHint(
+          names.length === 1
+            ? `${who} is away — ${first.notified ? "they'll get a notification" : "notifications are off for them"}`
+            : `${who} are away — ${allNotified ? "they'll get a notification" : "some have notifications off"}`,
+        );
+        window.clearTimeout(awayHintTimer.current);
+        awayHintTimer.current = window.setTimeout(() => setAwayHint(""), 7000);
+      }
+    }
     setSending(false);
     if (problem) {
       setError(problem);
@@ -598,10 +629,7 @@ export function ChatPanel({
         <div className="flex min-w-0 items-center gap-3">
           {/* Phones: the tab already says "Chat", so the title gives its row to the messages. */}
           <h2 className="hidden font-display text-3xl tracking-tight text-ink sm:block">Chat</h2>
-          <span className="inline-flex items-center gap-2 text-xs text-ink-muted">
-            <AvatarStack users={online} max={5} />
-            {online.length} online
-          </span>
+          <PeoplePanel online={online} away={away} meId={identity?.id} />
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {identity ? (
@@ -792,7 +820,11 @@ export function ChatPanel({
       {/* Typing + composer */}
       <div className="shrink-0 border-t border-line/80 px-3 pb-3 pt-1.5 sm:px-5">
         <div className="flex h-7 items-center px-1">
-          <TypingIndicator users={typing} />
+          {typing.length || !awayHint ? (
+            <TypingIndicator users={typing} />
+          ) : (
+            <span className="truncate text-[11px] text-ink-muted animate-fade-up">{awayHint}</span>
+          )}
         </div>
         {identity && !identity.named ? (
           <form

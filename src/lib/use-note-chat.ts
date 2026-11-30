@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChatMessage, ChatUser, PresenceList, TypingEvent } from "@/lib/chat";
+import type { AwayUser, ChatMessage, ChatUser, PresenceList, TypingEvent } from "@/lib/chat";
 import type { ChatGif } from "@/lib/gifs";
 import type { Identity } from "@/lib/identity";
 import { getSocket } from "@/lib/socket";
@@ -26,6 +26,8 @@ export function useNoteChat(options: {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [online, setOnline] = useState<ChatUser[]>([]);
+  /** People who were here recently but aren't now (with last seen, and whether they get notifications). */
+  const [away, setAway] = useState<AwayUser[]>([]);
   const [typing, setTyping] = useState<Array<{ user: ChatUser; until: number }>>([]);
 
   const identityRef = useRef(identity);
@@ -79,7 +81,9 @@ export function useNoteChat(options: {
     }
 
     function onPresence(payload: PresenceList) {
-      if (payload.noteId === noteId) setOnline(payload.users);
+      if (payload.noteId !== noteId) return;
+      setOnline(payload.users);
+      setAway(payload.away ?? []);
     }
 
     function onTyping(payload: TypingEvent) {
@@ -200,6 +204,7 @@ export function useNoteChat(options: {
     messages,
     loaded,
     online,
+    away,
     typing: typing.map((t) => t.user),
     send,
     react,

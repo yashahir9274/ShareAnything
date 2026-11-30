@@ -584,6 +584,7 @@ export function Notepad({ noteId }: NotepadProps) {
               messages={chat.messages}
               loaded={chat.loaded}
               online={chat.online}
+              away={chat.away}
               typing={chat.typing}
               identity={identity}
               onSend={chat.send}

@@ -31,7 +31,9 @@ import {
   pushPublicKey,
   removeSubscription,
   sendPush,
+  subscribedUserIds,
 } from "./push";
+import { markSeen, seenPeople } from "./seen-store";
 import type { PushPayload } from "../src/lib/push-types";
 import { cleanGif } from "../src/lib/gifs";
 import { FileError, deleteFile, fileEvents, listFiles, renameFile } from "./file-store";
@@ -41,6 +43,7 @@ import {
   cleanUser,
   type ChatAttachment,
   type ChatMessage,
+  type AwayUser,
   type ChatUser,
   type PresenceList,
   type TypingEvent,
@@ -124,11 +127,40 @@ export function attachSocketServer(httpServer: HttpServer) {
     return [...unique.values()];
   }
 
+  const AWAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+  /** Who's been here recently but isn't now: from "last seen" and from who wrote in the chat. */
+  async function awayList(noteId: string, onlineIds: Set<string>): Promise<AwayUser[]> {
+    const people = new Map<string, { user: ChatUser; lastSeen: number }>();
+    const note = (user: ChatUser, at: number) => {
+      if (onlineIds.has(user.id) || !Number.isFinite(at)) return;
+      const current = people.get(user.id);
+      // Keep the latest time, and the name/colour they used most recently.
+      if (!current || at > current.lastSeen) people.set(user.id, { user, lastSeen: at });
+    };
+    for (const entry of await seenPeople(noteId)) note(entry.user, Date.parse(entry.lastSeen));
+    for (const message of await recentMessages(noteId).catch(() => [])) note(message.author, Date.parse(message.createdAt));
+    const notified = await subscribedUserIds(noteId).catch(() => new Set<string>());
+    const cutoff = Date.now() - AWAY_WINDOW_MS;
+    return [...people.values()]
+      .filter((p) => p.lastSeen >= cutoff)
+      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .slice(0, 50)
+      .map((p) => ({ user: p.user, lastSeen: new Date(p.lastSeen).toISOString(), notified: notified.has(p.user.id) }));
+  }
+
   function broadcastPresence(noteId: string) {
-    io.to(roomName(noteId)).emit("note:presence", {
-      noteId,
-      users: presenceList(noteId),
-    } satisfies PresenceList);
+    const users = presenceList(noteId);
+    void awayList(noteId, new Set(users.map((u) => u.id)))
+      .catch(() => [] as AwayUser[])
+      .then((away) => {
+        io.to(roomName(noteId)).emit("note:presence", {
+          noteId,
+          // Recomputed, in case someone joined or left while "away" was loading.
+          users: presenceList(noteId),
+          away: away.filter((a) => !presenceList(noteId).some((u) => u.id === a.user.id)),
+        } satisfies PresenceList);
+      });
   }
 
   function setPresence(socketId: string, noteId: string, user: ChatUser | null) {
@@ -137,8 +169,14 @@ export function attachSocketServer(httpServer: HttpServer) {
       if (!entries) presence.set(noteId, (entries = new Map()));
       entries.set(socketId, user);
     } else if (entries) {
+      const leaving = entries.get(socketId);
       entries.delete(socketId);
       if (!entries.size) presence.delete(noteId);
+      // Last tab of theirs closed: remember when we last saw them.
+      if (leaving && ![...(entries?.values() ?? [])].some((u) => u.id === leaving.id)) {
+        void markSeen(noteId, leaving).then(() => broadcastPresence(noteId));
+        return;
+      }
     }
     broadcastPresence(noteId);
   }
@@ -644,6 +682,7 @@ export function attachSocketServer(httpServer: HttpServer) {
         try {
           await addSubscription(input.noteId, userId, subscription);
           reply({ ok: true });
+          broadcastPresence(input.noteId); // "Notified" shows next to their name for others
         } catch (error) {
           console.error("note:push-subscribe failed", error);
           reply({ ok: false, error: "Couldn’t turn on notifications" });

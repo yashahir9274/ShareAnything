@@ -175,3 +175,8 @@ export async function sendPush(noteId: string, skipUserIds: Set<string>, payload
 export async function countSubscriptions(noteId: string, userId: string) {
   return (await load(noteId)).filter((entry) => entry.userId === userId).length;
 }
+
+/** People with at least one push subscription in this note. */
+export async function subscribedUserIds(noteId: string) {
+  return new Set((await load(noteId)).map((entry) => entry.userId));
+}

@@ -105,9 +105,20 @@ export function isReactionEmoji(value: unknown): value is string {
   return value.replace(EMOJI_PART, "").replace(EMOJI_MODIFIERS, "") === "";
 }
 
+/** Someone who's been in the note but isn't right now. */
+export type AwayUser = {
+  user: ChatUser;
+  /** When they last had the note open (or last wrote in it). */
+  lastSeen: string;
+  /** They'll get a push notification for new messages. */
+  notified: boolean;
+};
+
 export type PresenceList = {
   noteId: string;
   users: ChatUser[];
+  /** People who were here recently, newest first (not the ones online). */
+  away?: AwayUser[];
 };
 
 export type TypingEvent = {

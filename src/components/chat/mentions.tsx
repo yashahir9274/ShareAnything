@@ -22,6 +22,7 @@ export const EVERYONE_ID = "__everyone__";
  * so a finished "@Yash" followed by your sentence doesn't keep the list open.
  */
 export function matchMentions<T extends ChatUser>(users: T[], query: string): T[] {
+  // (T may carry extra fields such as "online"; they're kept.)
   const q = query.toLowerCase();
   const hasSpace = /\s/.test(q);
   return users
@@ -34,7 +35,7 @@ export function matchMentions<T extends ChatUser>(users: T[], query: string): T[
     .slice(0, 8);
 }
 
-export type MentionOption = { user: ChatUser; online: boolean };
+export type MentionOption = { user: ChatUser; online: boolean; notified?: boolean };
 
 /** The list that pops up above the message box while typing "@…". */
 export function MentionPicker({
@@ -58,7 +59,7 @@ export function MentionPicker({
       className="absolute bottom-full left-0 z-20 mb-2 w-72 max-w-full overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-[0_18px_48px_rgba(11,20,32,0.18)] animate-fade-up"
     >
       <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Mention</p>
-      {options.map(({ user, online }, index) => {
+      {options.map(({ user, online, notified }, index) => {
         const everyone = user.id === EVERYONE_ID;
         return (
           <button
@@ -94,9 +95,12 @@ export function MentionPicker({
               )}
             </span>
             {everyone ? null : (
-              <span className="flex items-center gap-1 text-[11px] text-ink-muted">
+              <span
+                className="flex items-center gap-1 text-[11px] text-ink-muted"
+                title={online ? "Online now" : notified ? "Away — gets a notification" : "Away — notifications off"}
+              >
                 <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-teal" : "bg-ink/25"}`} />
-                {online ? "online" : "in chat"}
+                {online ? "online" : notified ? "away · notified" : "away"}
               </span>
             )}
           </button>

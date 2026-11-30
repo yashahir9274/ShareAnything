@@ -130,6 +130,8 @@ export function ChatPanel({
   /** On touch screens, the message whose action bar was tapped open. */
   const [activeMessage, setActiveMessage] = useState<string | null>(null);
   const canHover = useCanHover();
+  /** Touch screens: no keyboard shortcuts to advertise, and little room for hints. */
+  const coarse = !canHover;
 
   async function react(messageId: string, emoji: string) {
     setActiveMessage(null);
@@ -593,25 +595,27 @@ export function ChatPanel({
       onDrop={onDrop}
     >
       {/* Header: who's here, who you are, notifications */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line/80 px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line/80 px-3 py-2 sm:flex-wrap sm:gap-3 sm:px-6 sm:py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <h2 className="font-display text-2xl tracking-tight text-ink sm:text-3xl">Chat</h2>
+          {/* Phones: the tab already says "Chat", so the title gives its row to the messages. */}
+          <h2 className="hidden font-display text-3xl tracking-tight text-ink sm:block">Chat</h2>
           <span className="inline-flex items-center gap-2 text-xs text-ink-muted">
             <AvatarStack users={online} max={5} />
             {online.length} online
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {identity ? (
             <button
               type="button"
               onClick={() => void rename()}
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-surface px-2 pr-3 text-xs font-medium text-ink transition hover:bg-paper"
+              aria-label={`Your name: ${identity.name}. Change it`}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-surface px-1 text-xs font-medium text-ink transition hover:bg-paper sm:px-2 sm:pr-3"
               title="Change your name"
             >
               <Avatar user={identity} size="sm" />
-              <span className="max-w-28 truncate">{identity.name}</span>
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <span className="hidden max-w-28 truncate sm:inline">{identity.name}</span>
+              <svg viewBox="0 0 24 24" className="hidden h-3.5 w-3.5 text-ink-muted sm:block" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                 <path d="M4 20h4L19 9l-4-4L4 16z" />
               </svg>
             </button>
@@ -654,7 +658,7 @@ export function ChatPanel({
               return (
                 <li key={message.id} id={`msg-${message.id}`} className="rounded-2xl">
                   {newDay ? (
-                    <div className="sticky top-0 z-[5] my-3 flex justify-center">
+                    <div className="my-3 flex justify-center">
                       <span className="rounded-full border border-line bg-surface px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                         {dayLabel(message.createdAt)}
                       </span>
@@ -938,8 +942,13 @@ export function ChatPanel({
               }}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
-              placeholder={editing ? "Edit your message…" : "Message… (@ mention, : emoji, Ctrl + / picker)"}
+              placeholder={editing ? "Edit your message…" : coarse ? "Message" : "Message… (@ mention, : emoji, Ctrl + / picker)"}
               aria-label="Message"
+              // A chat box, not a form field: keeps iPhone's AutoFill bar (passwords, cards, address) away.
+              autoComplete="off"
+              autoCorrect="on"
+              enterKeyHint="send"
+              name="shareanything-chat-message"
               className="max-h-36 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] leading-6 text-ink outline-none [field-sizing:content] placeholder:text-ink-muted/70"
             />
             <button

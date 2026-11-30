@@ -485,7 +485,11 @@ export function Notepad({ noteId }: NotepadProps) {
         </nav>
 
         <section className="editor-shell paper-grain flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] border border-line bg-paper-elevated sm:rounded-[28px]">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line/80 px-4 py-2.5 sm:px-7 sm:py-3">
+          {/* While typing in Chat on a phone, this bar makes way for the messages. */}
+          <div
+            data-kb-hide={view === "chat" ? "" : undefined}
+            className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line/80 px-4 py-2.5 sm:px-7 sm:py-3"
+          >
             <div className="flex items-center gap-3 text-sm text-ink-muted">
               <span className="rounded-full bg-surface px-3 py-1 font-mono text-xs text-ink">
                 /{noteId}

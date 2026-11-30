@@ -102,7 +102,7 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
         aria-label={label}
         aria-haspopup={on || blocked ? "dialog" : undefined}
         aria-expanded={on || blocked ? open : undefined}
-        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
+        className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition sm:px-3 ${
           on
             ? "bg-teal-soft text-teal"
             : blocked

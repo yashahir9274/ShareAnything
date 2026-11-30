@@ -102,15 +102,16 @@ export function SafeViewToggle() {
       aria-checked={on}
       onClick={() => setSafeView(!on)}
       title={on ? "Safe view on: GIFs, photos and videos are blurred until you click them" : "Safe view off: GIFs, photos and videos show right away"}
-      className={`inline-flex h-9 items-center gap-2 rounded-full px-3 text-xs font-medium transition ${
-        on ? "bg-accent-soft text-ink" : "bg-surface text-ink-muted hover:text-ink"
+      aria-label={on ? "Safe view on" : "Safe view off"}
+      className={`inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2.5 text-xs font-medium transition sm:px-3 ${
+        on ? "bg-accent-soft text-accent sm:text-ink" : "bg-surface text-ink-muted hover:text-ink"
       }`}
     >
       <EyeIcon off={on} />
       <span className="hidden sm:inline">Safe view</span>
       <span
         aria-hidden
-        className={`relative h-4 w-7 rounded-full transition ${on ? "bg-accent" : "bg-ink/20"}`}
+        className={`relative hidden h-4 w-7 rounded-full transition sm:block ${on ? "bg-accent" : "bg-ink/20"}`}
       >
         <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${on ? "left-[14px]" : "left-0.5"}`} />
       </span>

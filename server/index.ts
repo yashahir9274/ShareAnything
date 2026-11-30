@@ -4,6 +4,7 @@ import path from "path";
 import next from "next";
 import { handleEmojiRequest } from "./emoji-http";
 import { handleGifRequest } from "./gif-http";
+import { handleManifestRequest } from "./manifest-http";
 import { handleFileRequest } from "./file-http";
 import { handleNewNoteRequest } from "./new-note-http";
 import { flushAllNotes } from "./note-store";
@@ -49,6 +50,8 @@ app
       }
       // Fluent emoji images (self-hosted).
       if (handleEmojiRequest(req, res)) return;
+      // Per-note "add to home screen" settings, so the installed app opens that note.
+      if (handleManifestRequest(req, res)) return;
       // GIF search (GIPHY, key kept on the server).
       if (handleGifRequest(req, res)) return;
       // Media manager uploads/downloads (streamed; they never touch Next.js).

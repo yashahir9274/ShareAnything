@@ -20,6 +20,8 @@ export async function generateMetadata({ params }: NotePageProps) {
   return {
     title: `ShareAnything / ${id}`,
     description: "A shared note on ShareAnything.",
+    // Installing from this note makes an app that opens this note (not a new one).
+    ...(isValidNoteId(id) ? { manifest: `/manifest/${encodeURIComponent(id)}.webmanifest` } : {}),
   };
 }
 

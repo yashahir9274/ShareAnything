@@ -178,7 +178,10 @@ function keyToBytes(base64url: string) {
 }
 
 function sameKey(a: ArrayBuffer | null, b: Uint8Array) {
-  if (!a || a.byteLength !== b.byteLength) return false;
+  // Safari often doesn't report the key a subscription was made with. Treat "unknown" as
+  // the same key: throwing the subscription away on every visit just churns endpoints.
+  if (!a) return true;
+  if (a.byteLength !== b.byteLength) return false;
   const view = new Uint8Array(a);
   return view.every((byte, index) => byte === b[index]);
 }

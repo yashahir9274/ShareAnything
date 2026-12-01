@@ -307,6 +307,13 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
       adminSocket()?.passwordRemoved(id);
       return sendJson(res, 200, { ok: true });
     }
+    // Clear the whole chat (files shared in it stay in Files).
+    if (rest === "/messages" && method === "DELETE") {
+      const { count } = await adminChatInfo(id);
+      await adminDeleteChat(id);
+      adminSocket()?.chatCleared(id);
+      return sendJson(res, 200, { ok: true, removed: count });
+    }
     const messageMatch = /^\/messages\/([a-f0-9]{24})$/.exec(rest);
     if (messageMatch && method === "DELETE") {
       const changed = await adminRemoveMessage(id, messageMatch[1]);

@@ -9,115 +9,250 @@ export function adminPageHtml({ nonce, basePath, enabled }: { nonce: string; bas
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1016">
 <title>Admin · ShareAnything</title>
 <link rel="icon" href="/icon.svg">
 <style>
-:root{--bg:#0a0f15;--panel:#121a24;--raise:#18222e;--line:#243142;--ink:#e6ebf1;--muted:#8d9bab;--accent:#ff6b47;--teal:#2dd4bf;--danger:#f87171;--warn:#fbbf24;color-scheme:dark}
+:root{
+  --bg:#0b1016;--rail:#0f151d;--panel:#131a23;--raise:#19222d;--hover:#1e2834;--line:#222c39;--line-2:#2e3a4a;
+  --ink:#e8edf3;--soft:#c3ccd7;--muted:#93a1b1;--faint:#6b7a8c;
+  --accent:#ff6a45;--accent-ink:#fff;--accent-soft:rgba(255,106,69,.14);
+  --live:#3dd6c1;--live-soft:rgba(61,214,193,.13);
+  --danger:#ff7b7b;--danger-line:#5b2c31;--danger-soft:rgba(255,123,123,.1);
+  --warn:#f5c451;--warn-soft:rgba(245,196,81,.12);
+  --radius:12px;--ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+::selection{background:var(--accent-soft);color:var(--ink)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+input,textarea{caret-color:var(--accent)}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--raise);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;touch-action:manipulation}
-button:hover{border-color:#3a4a5e}
-button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.danger{color:var(--danger);border-color:#5a2a2e;background:transparent}
-button.danger:hover{background:#2a1517}
-button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
-button.ghost:hover{color:var(--ink)}
-button:disabled{opacity:.5;cursor:default}
-input,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;outline:none}
-input:focus,textarea:focus{border-color:var(--teal)}
-a{color:var(--teal)}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
 .muted{color:var(--muted)}
-.small{font-size:12px}
-/* login */
-.login{min-height:100%;display:grid;place-items:center;padding:24px}
-.login-card{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px}
-.mark{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em}
-.mark img{width:28px;height:28px}
-.login h1{font-size:22px;margin:18px 0 4px;letter-spacing:-.02em}
-.login form{display:grid;gap:10px;margin-top:18px}
-.error{color:var(--danger);font-size:13px;min-height:1.2em}
+a{color:var(--live);text-underline-offset:3px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line-2);background:var(--raise);font-size:13.5px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap;touch-action:manipulation;transition:background-color .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease)}
+.btn:hover{background:var(--hover);border-color:#3a4859}
+.btn:active{transform:translateY(1px)}
+.btn svg.i{width:16px;height:16px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#ff7d5c;border-color:#ff7d5c}
+.btn.danger{background:transparent;border-color:var(--danger-line);color:var(--danger)}
+.btn.danger:hover{background:var(--danger-soft);border-color:#7a3a40}
+.btn.solid-danger{background:#e5484d;border-color:#e5484d;color:#fff}
+.btn.solid-danger:hover{background:#f05a5f}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.quiet:hover{background:var(--hover);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;transition:background-color .16s var(--ease),color .16s var(--ease)}
+.icon-btn:hover{background:var(--hover);color:var(--ink)}
+.icon-btn.danger:hover{background:var(--danger-soft);color:var(--danger)}
+:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+
+input[type=text],input[type=password],input[type=search],input:not([type]){width:100%;height:42px;background:var(--bg);border:1px solid var(--line-2);border-radius:10px;padding:0 12px;font-size:15px;outline:none;transition:border-color .16s var(--ease),box-shadow .16s var(--ease)}
+input:focus{border-color:var(--live);box-shadow:0 0 0 3px var(--live-soft)}
+input::placeholder{color:var(--faint)}
+input[type=search]::-webkit-search-cancel-button{filter:invert(.6)}
+
+/* sign in */
+.login{min-height:100%;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 500px at 50% -10%,#16202c 0%,transparent 70%)}
+.login-card{width:min(390px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:30px 28px 24px;box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em}
+.brand img{width:28px;height:28px;border-radius:7px}
+.brand small{font-weight:600;color:var(--muted);font-size:12px;border:1px solid var(--line-2);border-radius:6px;padding:1px 6px;margin-left:2px}
+.login h1{font-size:24px;line-height:1.2;margin:22px 0 6px;letter-spacing:-.02em}
+.login p{margin:0;color:var(--muted);font-size:14px}
+.login form{display:grid;gap:12px;margin-top:22px}
+.login .btn{height:44px;justify-content:center;font-size:15px}
+.error{color:var(--danger);font-size:13.5px;min-height:1.3em}
 .pw{position:relative}
 .pw input{padding-right:48px}
-.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);padding:8px;border-radius:10px;display:grid;place-items:center}
-.eye:hover{color:var(--ink);background:var(--raise)}
-.eye[aria-pressed=true]{color:var(--teal)}
-/* app */
-.app{display:grid;grid-template-rows:auto auto 1fr;height:100%}
-.top{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
-.top .spacer{flex:1}
-.figures{display:flex;flex-wrap:wrap;gap:22px;padding:14px 22px;border-bottom:1px solid var(--line)}
-.figure b{display:block;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.figure span{font-size:12px;color:var(--muted)}
-.figure.live b{color:var(--teal)}
-.tabs{display:flex;gap:4px}
-.tabs button{background:transparent;border-color:transparent;color:var(--muted)}
-.tabs button[aria-selected=true]{background:var(--raise);border-color:var(--line);color:var(--ink)}
-main{min-height:0;display:grid}
-.notes{display:grid;grid-template-columns:minmax(260px,360px) 1fr;min-height:0}
-.list{border-right:1px solid var(--line);display:grid;grid-template-rows:auto 1fr;min-height:0}
-.list .search{padding:12px}
-.rows{overflow:auto;padding:0 8px 12px}
-.row{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:14px;padding:10px 12px;margin-bottom:2px;font-weight:400}
-.row:hover{background:var(--raise)}
-.row[aria-current=true]{background:var(--raise);border-color:var(--line)}
-.row .id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
-.row .title{display:block;font-size:14px;margin:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .meta{font-size:12px;color:var(--muted)}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:6px;vertical-align:1px}
-.lock{color:var(--warn);font-size:12px;margin-left:6px}
-.detail{min-height:0;overflow:auto;padding:22px 26px}
-.empty{height:100%;display:grid;place-items:center;color:var(--muted);text-align:center;padding:24px}
-.detail h2{font-size:24px;margin:2px 0;letter-spacing:-.02em;word-break:break-word}
-.detail .actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
-.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
-.subtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);padding:8px 12px}
-.subtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
-.doc{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;max-width:78ch}
-.msg{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.msg .who{font-weight:600;font-size:13px}
-.msg .when{font-size:12px;color:var(--muted);font-weight:400;margin-left:6px}
-.msg .text{grid-column:1;white-space:pre-wrap;word-break:break-word}
-.msg .extra{grid-column:1;font-size:12px;color:var(--muted)}
-.msg button{grid-row:1/span 3;grid-column:2;align-self:start}
-.deleted{color:var(--muted);font-style:italic}
-.file{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.file .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.words{max-width:720px;padding:24px 26px;overflow:auto}
-.words h2{font-size:22px;margin:0 0 4px;letter-spacing:-.02em}
-.add{display:flex;gap:8px;margin:16px 0}
+.eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);padding:7px;border-radius:8px;display:grid;place-items:center;cursor:pointer}
+.eye:hover{color:var(--ink);background:var(--hover)}
+.eye[aria-pressed=true]{color:var(--live)}
+
+/* shell */
+.app{display:grid;grid-template-columns:232px 1fr;height:100%}
+.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:18px 12px 12px}
+.rail .brand{padding:0 8px 18px}
+.nav{display:grid;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;border-radius:9px;border:0;background:transparent;color:var(--soft);font-size:14px;font-weight:550;cursor:pointer;text-align:left;transition:background-color .16s var(--ease),color .16s var(--ease)}
+.nav button:hover{background:var(--hover);color:var(--ink)}
+.nav button[aria-selected=true]{background:var(--raise);color:var(--ink)}
+.nav button[aria-selected=true] svg.i{color:var(--accent)}
+.nav .count{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.status{margin:22px 0 0;padding:14px 10px 0;border-top:1px solid var(--line)}
+.status h2{font-size:12.5px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.status dl{margin:0;display:grid;gap:7px}
+.figure{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px}
+.figure dt{color:var(--muted)}
+.figure dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.figure dd small{display:block;font-weight:400;color:var(--faint);font-size:11.5px}
+.figure.live dd{color:var(--live)}
+.figure.live dt::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--live);margin-right:7px;vertical-align:2px;box-shadow:0 0 0 3px var(--live-soft)}
+.rail-foot{margin-top:auto;display:grid;gap:2px;padding-top:12px}
+.rail-foot .btn{justify-content:flex-start;width:100%}
+main{min-width:0;min-height:0;display:grid}
+
+/* notes */
+.notes{display:grid;grid-template-columns:minmax(300px,380px) 1fr;min-height:0}
+.list{border-right:1px solid var(--line);display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--bg)}
+.list-head{padding:18px 14px 10px;display:grid;gap:10px}
+.list-head h1{font-size:19px;margin:0 4px;letter-spacing:-.015em;display:flex;align-items:baseline;gap:8px}
+.list-head h1 span{font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.search{position:relative}
+.search svg.i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--faint);width:17px;height:17px;pointer-events:none}
+.search input{padding-left:36px;height:38px;font-size:14px}
+.filters{display:flex;gap:6px}
+.filters button{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:var(--muted);font-size:12.5px;font-weight:550;cursor:pointer}
+.filters button:hover{color:var(--ink)}
+.filters button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.rows{overflow:auto;padding:2px 8px 14px;min-height:0}
+.row{display:grid;grid-template-columns:1fr auto;gap:3px 10px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 12px;margin-bottom:2px;cursor:pointer;color:inherit;transition:background-color .14s var(--ease)}
+.row:hover{background:var(--panel)}
+.row[aria-current=true]{background:var(--raise);border-color:var(--line-2)}
+.row .title{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .title.untitled{color:var(--muted);font-weight:500}
+.row .time{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .meta{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted)}
+.row .meta .mono{color:var(--soft)}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.tag svg.i{width:14px;height:14px}
+.tag.live{color:var(--live)}
+.tag.live svg.i{fill:currentColor;stroke:none}
+.tag.lock{color:var(--warn)}
+.empty-list{padding:28px 14px;color:var(--muted);font-size:14px;text-align:center}
+.skeleton{height:62px;border-radius:10px;margin:0 0 6px;background:linear-gradient(90deg,var(--panel) 0%,var(--raise) 50%,var(--panel) 100%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+
+.detail{min-height:0;overflow:auto;padding:26px 32px 40px}
+.placeholder{height:100%;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;color:var(--muted);padding:24px}
+.placeholder svg.i{width:30px;height:30px;color:var(--faint)}
+.placeholder p{margin:0;max-width:34ch}
+.back{display:none}
+.d-id{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.detail h2{font-size:26px;line-height:1.2;margin:6px 0 0;letter-spacing:-.02em;word-break:break-word;text-wrap:balance}
+.detail h2.untitled{color:var(--muted)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 0;font-size:13px}
+.facts div{display:flex;gap:6px}
+.facts dt{color:var(--faint)}
+.facts dd{margin:0;color:var(--soft);font-variant-numeric:tabular-nums}
+.facts .live dd{color:var(--live)}
+.facts .lock dd{color:var(--warn)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.actions .sep{flex:1}
+.subtabs{display:flex;gap:2px;margin:18px 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;width:max-content;max-width:100%}
+.subtabs button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer}
+.subtabs button:hover{color:var(--ink)}
+.subtabs button[aria-selected=true]{background:var(--raise);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.subtabs svg.i{width:16px;height:16px}
+.subtabs .n{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.doc{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;max-width:75ch;line-height:1.65;color:var(--soft)}
+.note-line{color:var(--muted);font-size:13px;margin:0 0 10px}
+.msgs{display:grid;max-width:80ch}
+.msg{display:grid;grid-template-columns:28px 1fr auto;gap:2px 12px;padding:12px 6px;border-bottom:1px solid var(--line);border-radius:8px}
+.msg:hover{background:var(--panel)}
+.avatar{grid-row:1/span 3;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--faint)}
+.msg .who{font-weight:600;font-size:13.5px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.msg .when{font-size:12px;color:var(--faint);font-weight:400;font-variant-numeric:tabular-nums}
+.msg .text{grid-column:2;white-space:pre-wrap;word-break:break-word;color:var(--soft)}
+.msg .extra{grid-column:2;font-size:12.5px;color:var(--muted)}
+.msg .icon-btn{grid-column:3;grid-row:1/span 3;align-self:start;opacity:.0;transition:opacity .14s var(--ease)}
+.msg:hover .icon-btn,.msg .icon-btn:focus-visible{opacity:1}
+.deleted{color:var(--faint)!important;font-style:italic}
+.files{display:grid;max-width:80ch}
+.file{display:grid;grid-template-columns:34px 1fr auto auto;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:8px}
+.file:hover{background:var(--panel)}
+.file .ficon{width:34px;height:34px;border-radius:8px;background:var(--raise);display:grid;place-items:center;color:var(--muted)}
+.file .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+.file .sub{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
+.file a{font-size:13.5px;font-weight:600}
+
+/* blocked words */
+.words{overflow:auto;padding:30px 36px 48px}
+.words-inner{max-width:720px}
+.words h1{font-size:24px;letter-spacing:-.02em;margin:0 0 6px}
+.words .lead{color:var(--muted);margin:0;max-width:62ch}
+.add{display:flex;gap:8px;margin:22px 0 10px}
+.add .btn{height:42px}
+.word-count{color:var(--muted);font-size:13px;margin:16px 0 10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--raise);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px}
-.chip button{border:0;background:transparent;padding:2px 7px;color:var(--muted);font-size:16px;line-height:1}
-.chip button:hover{color:var(--danger)}
-.test{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
-.test p{margin:8px 0 0;font-size:14px}
-.ok{color:var(--teal)}.bad{color:var(--danger)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px}
-@media (max-width:760px){
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--raise);border:1px solid var(--line-2);border-radius:8px;padding:3px 3px 3px 11px;font-size:14px}
+.chip button{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.chip button:hover{color:var(--danger);background:var(--danger-soft)}
+.chip svg.i{width:14px;height:14px}
+.test{margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.test h2{font-size:15px;margin:0 0 4px}
+.test p{margin:0 0 12px;font-size:13.5px;color:var(--muted)}
+.result{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:600;min-height:22px}
+.result svg.i{width:16px;height:16px}
+.ok{color:var(--live)}.bad{color:var(--danger)}
+
+/* dialog + toast */
+dialog{border:1px solid var(--line-2);border-radius:16px;background:var(--panel);color:var(--ink);padding:0;width:min(440px,calc(100% - 32px));box-shadow:0 30px 80px -20px rgba(0,0,0,.75)}
+dialog::backdrop{background:rgba(5,8,12,.66)}
+dialog[open]{animation:pop .18s var(--ease)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.dlg{padding:22px 22px 18px}
+.dlg h2{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
+.dlg p{margin:0;color:var(--soft);font-size:14.5px}
+.dlg .buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;font-size:13.5px;font-weight:600;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);animation:pop .18s var(--ease);max-width:calc(100% - 32px)}
+.toast.err{background:var(--danger);color:#1a0b0c}
+
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+/* tablet: narrower list */
+@media (max-width:1100px){.app{grid-template-columns:200px 1fr}.notes{grid-template-columns:300px 1fr}.detail{padding:22px 22px 36px}}
+
+/* phone: top bar, list then note */
+@media (max-width:820px){
   html,body{height:auto}
-  .app{display:block;height:auto}
+  .app{display:block;height:auto;min-height:100%}
+  .rail{position:sticky;top:0;z-index:5;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}
+  .rail .brand{padding:0;flex:1}
+  .rail .brand span.word{display:none}
+  .nav{display:flex;order:3;width:100%;gap:4px}
+  .nav button{height:34px;justify-content:center;flex:1}
+  .nav .count{margin-left:4px}
+  .status{display:none}
+  .rail-foot{margin:0;padding:0;display:flex;gap:2px}
+  .rail-foot .btn{width:auto;padding:0 9px}
+  .rail-foot .btn .label{display:none}
+  .status-m{display:block!important}
   main{display:block}
-  .detail{overflow:visible}
-  .notes{grid-template-columns:1fr}
-  .list{border-right:0;max-height:40vh;border-bottom:1px solid var(--line)}
-  .top{padding:12px 14px;flex-wrap:wrap}
-  .figures{gap:16px;padding:12px 14px}
-  .detail,.words{padding:16px}
+  .notes{display:block}
+  .list{border-right:0;display:block}
+  .rows{overflow:visible}
+  .detail{display:none;overflow:visible;padding:14px 16px 40px}
+  .notes.show-detail .list{display:none}
+  .notes.show-detail .detail{display:block}
+  .back{display:inline-flex;margin:0 0 12px -6px}
+  .detail h2{font-size:22px}
+  .actions .sep{display:none}
+  .msg .icon-btn{opacity:1}
+  .words{padding:20px 16px 40px}
 }
+.status-m{display:none;padding:12px 14px 0}
+.status-m dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
 </style>
 </head>
 <body>
 <div id="login" class="login hidden">
   <div class="login-card">
-    <div class="mark"><img src="/icon.svg" alt="">ShareAnything</div>
-    <h1>Admin</h1>
-    <p class="muted small" id="login-note">Sign in to see every note, chat and file, and manage blocked words.</p>
+    <div class="brand"><img src="/icon.svg" alt="">ShareAnything<small>Admin</small></div>
+    <h1>Sign in to the admin panel</h1>
+    <p id="login-note">See every note, chat and file, and manage blocked words.</p>
     <form id="login-form" autocomplete="on">
+      <label class="sr" for="password">Admin password</label>
       <div class="pw">
         <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Admin password" required>
         <button type="button" id="toggle-password" class="eye" aria-label="Show password" aria-pressed="false" title="Show password">
@@ -126,73 +261,149 @@ main{min-height:0;display:grid}
           </svg>
         </button>
       </div>
-      <button class="primary" type="submit">Sign in</button>
+      <button class="btn primary" type="submit">Sign in</button>
       <div class="error" id="login-error" role="alert"></div>
     </form>
   </div>
 </div>
 
 <div id="app" class="app hidden">
-  <div class="top">
-    <div class="mark"><img src="/icon.svg" alt="">ShareAnything admin</div>
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-tab="notes">Notes</button>
-      <button role="tab" aria-selected="false" data-tab="words">Blocked words</button>
+  <aside class="rail">
+    <div class="brand"><img src="/icon.svg" alt=""><span class="word">ShareAnything</span><small>Admin</small></div>
+    <nav class="nav" role="tablist" aria-label="Sections">
+      <button role="tab" aria-selected="true" data-tab="notes"><span data-icon="notes"></span>Notes<span class="count" id="nav-notes"></span></button>
+      <button role="tab" aria-selected="false" data-tab="words"><span data-icon="block"></span>Blocked words<span class="count" id="nav-words"></span></button>
+    </nav>
+    <section class="status" aria-labelledby="status-title">
+      <h2 id="status-title">Right now</h2>
+      <dl id="figures"></dl>
+    </section>
+    <div class="rail-foot">
+      <button class="btn quiet" id="refresh" title="Refresh"><span data-icon="refresh"></span><span class="label">Refresh</span></button>
+      <button class="btn quiet" id="logout" title="Sign out"><span data-icon="logout"></span><span class="label">Sign out</span></button>
     </div>
-    <div class="spacer"></div>
-    <button class="ghost" id="refresh" title="Refresh">Refresh</button>
-    <button id="logout">Sign out</button>
-  </div>
-  <div class="figures" id="figures"></div>
+  </aside>
   <main>
     <section id="tab-notes" class="notes">
       <div class="list">
-        <div class="search"><input id="search" type="search" placeholder="Search notes by name or title" aria-label="Search notes"></div>
+        <div class="status-m"><dl id="figures-m"></dl></div>
+        <div class="list-head">
+          <h1>Notes <span id="list-count"></span></h1>
+          <div class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search by address or title" aria-label="Search notes"></div>
+          <div class="filters" role="group" aria-label="Show">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="live" aria-pressed="false">Open now</button>
+            <button type="button" data-filter="locked" aria-pressed="false">Password</button>
+          </div>
+        </div>
         <div class="rows" id="rows"></div>
       </div>
-      <div class="detail" id="detail"><div class="empty">Pick a note to see its document, chat and files.</div></div>
+      <div class="detail" id="detail"></div>
     </section>
     <section id="tab-words" class="words hidden">
-      <h2>Blocked words</h2>
-      <p class="muted">People can’t use these in chat messages, their name, file names or the document. Capital letters don’t matter, and only whole words count — blocking “ass” doesn’t block “class”.</p>
-      <form class="add" id="add-form">
-        <input id="new-word" placeholder="Add a word or phrase (separate several with commas)" aria-label="Word to block" maxlength="2000">
-        <button class="primary" type="submit">Add</button>
-      </form>
-      <p class="muted small" id="word-count"></p>
-      <div class="chips" id="chips"></div>
-      <div class="test">
-        <label for="test-text" class="small muted">Try a sentence</label>
-        <input id="test-text" placeholder="Type something to check it against the list">
-        <p id="test-result" class="muted">&nbsp;</p>
+      <div class="words-inner">
+        <h1>Blocked words</h1>
+        <p class="lead">People can’t use these anywhere: chat, names, file names, the document, GIF searches or new note addresses. Capital letters don’t matter, and only whole words count, so blocking “ass” doesn’t block “class”.</p>
+        <form class="add" id="add-form">
+          <input id="new-word" placeholder="Add a word or phrase (commas for several)" aria-label="Word to block" maxlength="2000">
+          <button class="btn primary" type="submit">Block</button>
+        </form>
+        <p class="word-count" id="word-count"></p>
+        <div class="chips" id="chips"></div>
+        <div class="test">
+          <h2><label for="test-text">Try a sentence</label></h2>
+          <p>Check what would be refused before you add or remove a word.</p>
+          <input id="test-text" placeholder="Type something people might write">
+          <div id="test-result" class="result" aria-live="polite"></div>
+        </div>
       </div>
     </section>
   </main>
 </div>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <form method="dialog" class="dlg">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-body"></p>
+    <div class="buttons">
+      <button class="btn" value="cancel" id="confirm-cancel">Cancel</button>
+      <button class="btn solid-danger" value="ok" id="confirm-ok"></button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" class="toast hidden" role="status"></div>
 
 <script nonce="${nonce}">
 (() => {
   const CONFIG = ${config};
   const $ = (id) => document.getElementById(id);
+  const SVG = "http://www.w3.org/2000/svg";
+  const ICONS = {
+    notes: "M6 3h8l4 4v14H6z|M14 3v4h4|M9 12h6|M9 16h6",
+    block: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M5.7 5.7l12.6 12.6",
+    refresh: "M20 11a8 8 0 1 0-2.3 5.7|M20 4v7h-7",
+    logout: "M15 4h4v16h-4|M10 8l-4 4 4 4|M6 12h10",
+    search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M20 20l-4-4",
+    lock: "M6 11h12v9H6z|M8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+    unlock: "M6 11h12v9H6z|M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2",
+    chat: "M4 5h16v11H9l-5 4z",
+    clear: "M4 5h16v11H9l-5 4z|M10 8.5l4 4|M14 8.5l-4 4",
+    file: "M7 3h7l4 4v14H7z|M14 3v4h4",
+    image: "M4 5h16v14H4z|M4 16l5-5 4 4 3-3 4 4|M15 9.5a1 1 0 1 0 0-.01",
+    open: "M14 4h6v6|M20 4l-9 9|M18 14v6H4V6h6",
+    trash: "M4 7h16|M9 7V4h6v3|M6 7l1 13h10l1-13",
+    back: "M15 5l-7 7 7 7",
+    x: "M6 6l12 12|M18 6L6 18",
+    check: "M5 12l5 5 9-10",
+    dot: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+    bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z|M10 20a2 2 0 0 0 4 0",
+  };
+  function icon(name) {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "i");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of ICONS[name].split("|")) {
+      const path = document.createElementNS(SVG, "path");
+      path.setAttribute("d", d);
+      svg.append(path);
+    }
+    return svg;
+  }
+  document.querySelectorAll("[data-icon]").forEach((slot) => slot.replaceWith(icon(slot.dataset.icon)));
+
   const el = (tag, props = {}, ...children) => {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
+      if (value == null || value === false) continue;
       if (key === "class") node.className = value;
       else if (key === "text") node.textContent = value;
       else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
       else node.setAttribute(key, value);
     }
-    for (const child of children) if (child != null) node.append(child);
+    for (const child of children) if (child != null && child !== false) node.append(child);
     return node;
   };
-  const toast = (text) => {
+  const toast = (text, isError) => {
     const t = $("toast");
-    t.textContent = text;
-    t.classList.remove("hidden");
+    t.replaceChildren(icon(isError ? "x" : "check"), text);
+    t.className = "toast" + (isError ? " err" : "");
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => t.classList.add("hidden"), 2600);
+    toast.timer = setTimeout(() => t.classList.add("hidden"), 2800);
   };
+
+  /** A confirm dialog for things that can't be undone. Resolves true when confirmed. */
+  function confirmAction({ title, body, action }) {
+    const dialog = $("confirm");
+    $("confirm-title").textContent = title;
+    $("confirm-body").textContent = body;
+    $("confirm-ok").textContent = action;
+    dialog.returnValue = "";
+    dialog.showModal();
+    $("confirm-cancel").focus();
+    return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true }));
+  }
+
   async function api(path, options = {}) {
     const response = await fetch(CONFIG.api + path, {
       ...options,
@@ -201,10 +412,11 @@ main{min-height:0;display:grid}
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401 && path !== "/login") { showLogin(); throw new Error("Sign in again."); }
-    if (!response.ok) throw new Error(data.error || "Something went wrong.");
+    if (!response.ok) throw new Error(data.error || "Something went wrong. Try again.");
     return data;
   }
   const number = (n) => new Intl.NumberFormat().format(n);
+  const plural = (n, word) => number(n) + " " + word + (n === 1 ? "" : "s");
   const bytes = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(2) + " GB";
   const ago = (iso) => {
     if (!iso) return "never";
@@ -216,7 +428,8 @@ main{min-height:0;display:grid}
     const days = Math.floor(hours / 24);
     return days === 1 ? "yesterday" : days < 30 ? days + " days ago" : new Date(iso).toLocaleDateString();
   };
-  const when = (iso) => iso ? new Date(iso).toLocaleString() : "";
+  const when = (iso) => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+  const isPhone = () => window.matchMedia("(max-width: 820px)").matches;
 
   // ---- sign in / out
   function showLogin(message) {
@@ -237,13 +450,13 @@ main{min-height:0;display:grid}
       $("password").value = "";
       $("password").type = "password";
       $("toggle-password").setAttribute("aria-pressed", "false");
+      $("toggle-password").setAttribute("aria-label", "Show password");
       $("eye-slash").style.display = "none";
       start();
     } catch (error) {
       $("login-error").textContent = error.message;
     }
   });
-  // Show / hide the password while typing it.
   $("toggle-password").addEventListener("click", () => {
     const input = $("password");
     const show = input.type === "password";
@@ -260,7 +473,7 @@ main{min-height:0;display:grid}
     showLogin();
   });
 
-  // ---- tabs
+  // ---- sections
   document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => {
     document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === button)));
     $("tab-notes").classList.toggle("hidden", button.dataset.tab !== "notes");
@@ -268,140 +481,197 @@ main{min-height:0;display:grid}
     if (button.dataset.tab === "words") loadWords();
   }));
 
-  // ---- figures
+  // ---- totals
   async function loadStats() {
     const s = await api("/stats");
-    const figure = (value, label, live) => el("div", { class: "figure" + (live ? " live" : "") }, el("b", { text: value }), el("span", { text: label }));
-    $("figures").replaceChildren(
-      figure(number(s.online), "connected now", true),
-      figure(number(s.openNotes), "notes open now", true),
-      figure(number(s.notes), "notes (" + number(s.protectedNotes) + " with a password)"),
-      figure(number(s.messages), "chat messages"),
-      figure(number(s.files), "files, " + bytes(s.fileBytes)),
-      figure(number(s.pushDevices), "devices with notifications"),
-      figure(number(s.blockedWords), "blocked words"),
-    );
+    const figure = (label, value, sub, live) =>
+      el("div", { class: "figure" + (live ? " live" : "") }, el("dt", { text: label }), el("dd", {}, value, sub ? el("small", { text: sub }) : null));
+    const list = () => [
+      figure("People online", number(s.online), null, true),
+      figure("Notes open", number(s.openNotes), null, true),
+      figure("Notes", number(s.notes), s.protectedNotes ? number(s.protectedNotes) + " with password" : null),
+      figure("Messages", number(s.messages)),
+      figure("Files", number(s.files), s.files ? bytes(s.fileBytes) : null),
+      figure("Notification devices", number(s.pushDevices)),
+      figure("Blocked words", number(s.blockedWords)),
+    ];
+    $("figures").replaceChildren(...list());
+    { const m = list(); $("figures-m").replaceChildren(m[0], m[1], m[3], m[4]); }
+    $("nav-notes").textContent = number(s.notes);
+    $("nav-words").textContent = s.blockedWords ? number(s.blockedWords) : "";
   }
 
   // ---- notes list
   let notes = [];
+  let loaded = false;
   let selected = null;
+  let filter = "all";
   let searchTimer;
   async function loadNotes() {
     const q = $("search").value.trim();
     const data = await api("/notes" + (q ? "?q=" + encodeURIComponent(q) : ""));
     notes = data.notes;
+    loaded = true;
     renderRows();
   }
+  function visibleNotes() {
+    if (filter === "live") return notes.filter((n) => n.online);
+    if (filter === "locked") return notes.filter((n) => n.protected);
+    return notes;
+  }
   function renderRows() {
-    if (!notes.length) {
-      $("rows").replaceChildren(el("p", { class: "muted small", text: $("search").value ? "No notes match." : "No notes yet." }));
+    if (!loaded) {
+      $("rows").replaceChildren(...[0, 1, 2, 3, 4].map(() => el("div", { class: "skeleton" })));
       return;
     }
-    $("rows").replaceChildren(...notes.map((note) => {
-      const parts = [];
-      if (note.messages) parts.push(number(note.messages) + " message" + (note.messages === 1 ? "" : "s"));
-      if (note.files) parts.push(number(note.files) + " file" + (note.files === 1 ? "" : "s"));
-      parts.push(ago(note.lastActivity));
+    const shown = visibleNotes();
+    $("list-count").textContent = shown.length === notes.length ? number(notes.length) : number(shown.length) + " of " + number(notes.length);
+    if (!shown.length) {
+      const why = $("search").value ? "No notes match that search." : filter === "live" ? "Nobody has a note open right now." : filter === "locked" ? "No notes have a password." : "No notes yet. They show up here as soon as someone writes in one.";
+      $("rows").replaceChildren(el("p", { class: "empty-list", text: why }));
+      return;
+    }
+    $("rows").replaceChildren(...shown.map((note) => {
+      const meta = [el("span", { class: "mono", text: "/" + note.id })];
+      if (note.online) meta.push(el("span", { class: "tag live" }, icon("dot"), note.online + " here"));
+      if (note.protected) meta.push(el("span", { class: "tag lock" }, icon("lock"), "Password"));
+      if (note.messages) meta.push(el("span", { class: "tag" }, icon("chat"), number(note.messages)));
+      if (note.files) meta.push(el("span", { class: "tag" }, icon("file"), number(note.files)));
       return el("button", { class: "row", "aria-current": String(note.id === selected), onclick: () => openNote(note.id) },
-        el("span", { class: "id" }, note.online ? el("span", { class: "dot", title: note.online + " open now" }) : null, "/" + note.id, note.protected ? el("span", { class: "lock", text: "password" }) : null),
-        el("span", { class: "title", text: note.title || "Untitled" }),
-        el("span", { class: "meta", text: parts.join(", ") }),
+        el("span", { class: "title" + (note.title ? "" : " untitled"), text: note.title || "Untitled" }),
+        el("span", { class: "time", text: ago(note.lastActivity) }),
+        el("span", { class: "meta" }, ...meta),
       );
     }));
   }
   $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadNotes, 250); });
+  document.querySelectorAll("[data-filter]").forEach((button) => button.addEventListener("click", () => {
+    filter = button.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    renderRows();
+  }));
 
   // ---- one note
   let subtab = "document";
-  async function openNote(id) {
-    selected = id;
+  function showPlaceholder(text) {
+    $("detail").replaceChildren(el("div", { class: "placeholder" }, icon("notes"), el("p", { text })));
+  }
+  function closeDetail() {
+    selected = null;
+    $("tab-notes").classList.remove("show-detail");
     renderRows();
-    $("detail").replaceChildren(el("p", { class: "muted", text: "Loading…" }));
+    showPlaceholder("Pick a note to read its document, chat and files.");
+  }
+  async function openNote(id, keepScroll) {
+    const changed = selected !== id;
+    selected = id;
+    if (changed) subtab = "document";
+    renderRows();
+    $("tab-notes").classList.add("show-detail");
+    if (!keepScroll) {
+      $("detail").replaceChildren(el("div", { class: "skeleton", style: "height:30px;width:40%" }), el("div", { class: "skeleton", style: "height:120px;margin-top:20px" }));
+      if (isPhone()) window.scrollTo(0, 0);
+    }
     try {
       renderDetail(await api("/notes/" + encodeURIComponent(id)));
     } catch (error) {
       $("detail").replaceChildren(el("p", { class: "bad", text: error.message }));
     }
   }
+  async function run(task, done) {
+    try { const result = await task(); done(result); }
+    catch (error) { toast(error.message, true); }
+  }
   function renderDetail(note) {
-    const reload = () => openNote(note.id);
-    const facts = [
-      note.online ? note.online + " open now" : "nobody here now",
-      "created " + ago(note.createdAt),
-      "edited " + ago(note.updatedAt),
-      note.notifiedPeople ? note.notifiedPeople + " with notifications" : null,
-      note.protected ? "password protected" + (note.relockMinutes ? ", locks again after " + note.relockMinutes + " min" : "") : null,
-    ].filter(Boolean).join(", ");
+    const path = "/notes/" + encodeURIComponent(note.id);
+    const refresh = () => { openNote(note.id, true); loadNotes(); loadStats(); };
 
-    const actions = el("div", { class: "actions" },
-      el("button", { onclick: () => window.open("/" + encodeURIComponent(note.id), "_blank", "noopener") }, "Open note"),
-      note.protected ? el("button", { onclick: async () => {
-        if (!confirm("Remove the password from /" + note.id + "? Anyone with the link can open it.")) return;
-        try { await api("/notes/" + encodeURIComponent(note.id) + "/password", { method: "DELETE" }); toast("Password removed"); reload(); loadNotes(); }
-        catch (error) { toast(error.message); }
-      } }, "Remove password") : null,
-      el("button", { class: "danger", onclick: async () => {
-        if (!confirm("Delete /" + note.id + " for good? Its document, chat and all files are removed and can’t be recovered.")) return;
-        try {
-          await api("/notes/" + encodeURIComponent(note.id), { method: "DELETE" });
-          toast("Note deleted");
-          selected = null;
-          $("detail").replaceChildren(el("div", { class: "empty", text: "Note deleted." }));
-          loadNotes(); loadStats();
-        } catch (error) { toast(error.message); }
-      } }, "Delete note"),
+    const fact = (label, value, cls) => el("div", { class: cls }, el("dt", { text: label }), el("dd", { text: value }));
+    const facts = el("dl", { class: "facts" },
+      fact("Here now", note.online ? plural(note.online, "person") .replace("persons", "people") : "Nobody", note.online ? "live" : null),
+      fact("Created", ago(note.createdAt)),
+      fact("Edited", ago(note.updatedAt)),
+      note.notifiedPeople ? fact("Notifications", plural(note.notifiedPeople, "person").replace("persons", "people")) : null,
+      note.protected ? fact("Password", note.relockMinutes ? "locks again after " + note.relockMinutes + " min" : "on", "lock") : null,
     );
 
-    const tabs = [["document", "Document"], ["chat", "Chat (" + number(note.totalMessages) + ")"], ["files", "Files (" + number(note.files.length) + ")"]];
-    const body = el("div");
-    const subtabs = el("div", { class: "subtabs", role: "tablist" }, ...tabs.map(([key, label]) =>
-      el("button", { role: "tab", "aria-selected": String(subtab === key), onclick: () => { subtab = key; renderDetail(note); } }, label)));
+    const actions = el("div", { class: "actions" },
+      el("a", { class: "btn", href: "/" + encodeURIComponent(note.id), target: "_blank", rel: "noopener" }, icon("open"), "Open note"),
+      note.protected ? el("button", { class: "btn", onclick: async () => {
+        const ok = await confirmAction({ title: "Remove the password?", body: "Anyone with the link to /" + note.id + " will be able to open it.", action: "Remove password" });
+        if (ok) run(() => api(path + "/password", { method: "DELETE" }), () => { toast("Password removed"); refresh(); });
+      } }, icon("unlock"), "Remove password") : null,
+      el("button", { class: "btn danger", id: "clear-chat", disabled: note.totalMessages ? null : "", onclick: async () => {
+        const ok = await confirmAction({
+          title: "Clear the chat?",
+          body: "All " + plural(note.totalMessages, "message") + " in /" + note.id + " are removed for everyone, right away. Files shared in the chat stay in Files. This can’t be undone.",
+          action: "Clear chat",
+        });
+        if (ok) run(() => api(path + "/messages", { method: "DELETE" }), (r) => { toast("Chat cleared, " + plural(r.removed || 0, "message") + " removed"); refresh(); });
+      } }, icon("clear"), "Clear chat"),
+      el("span", { class: "sep" }),
+      el("button", { class: "btn danger", onclick: async () => {
+        const ok = await confirmAction({ title: "Delete this note?", body: "/" + note.id + " is deleted for good: its document, chat and all files. Anyone who has it open is sent away. This can’t be undone.", action: "Delete note" });
+        if (ok) run(() => api(path, { method: "DELETE" }), () => { toast("Note deleted"); closeDetail(); loadNotes(); loadStats(); });
+      } }, icon("trash"), "Delete note"),
+    );
 
+    const tabs = [["document", "Document", "notes", null], ["chat", "Chat", "chat", note.totalMessages], ["files", "Files", "file", note.files.length]];
+    const subtabs = el("div", { class: "subtabs", role: "tablist" }, ...tabs.map(([key, label, ic, n]) =>
+      el("button", { role: "tab", "aria-selected": String(subtab === key), onclick: () => { subtab = key; renderDetail(note); } },
+        icon(ic), label, n != null ? el("span", { class: "n", text: number(n) }) : null)));
+
+    const body = el("div", { role: "tabpanel" });
     if (subtab === "document") {
-      body.append(note.text ? el("div", { class: "doc", text: note.text }) : el("p", { class: "muted", text: "The document is empty." }));
+      body.append(note.text ? el("div", { class: "doc", text: note.text }) : el("p", { class: "note-line", text: "Nothing written in this note yet." }));
     } else if (subtab === "chat") {
-      if (!note.messages.length) body.append(el("p", { class: "muted", text: "No messages." }));
-      if (note.totalMessages > note.messages.length) body.append(el("p", { class: "muted small", text: "Showing the latest " + note.messages.length + "." }));
+      if (!note.messages.length) body.append(el("p", { class: "note-line", text: "No messages in this chat." }));
+      if (note.totalMessages > note.messages.length) body.append(el("p", { class: "note-line", text: "Showing the latest " + number(note.messages.length) + " of " + number(note.totalMessages) + "." }));
+      const list = el("div", { class: "msgs" });
       for (const message of [...note.messages].reverse()) {
         const extras = [];
         if (message.gif) extras.push("GIF: " + (message.gif.title || message.gif.id));
-        if (message.attachments && message.attachments.length) extras.push(message.attachments.map((a) => a.name).join(", "));
-        if (message.replyTo) extras.push("reply to " + message.replyTo.author.name);
-        if (message.editedAt) extras.push("edited");
+        if (message.attachments && message.attachments.length) extras.push("Attached: " + message.attachments.map((a) => a.name).join(", "));
+        if (message.replyTo) extras.push("Reply to " + message.replyTo.author.name);
+        if (message.editedAt) extras.push("Edited");
         if (message.reactions && message.reactions.length) extras.push(message.reactions.map((r) => r.emoji + " " + r.users.length).join("  "));
-        body.append(el("div", { class: "msg" },
+        const avatar = el("span", { class: "avatar", text: (message.author.name || "?").trim().charAt(0).toUpperCase(), "aria-hidden": "true" });
+        if (/^#[0-9a-f]{6}$/i.test(message.author.color || "")) avatar.style.background = message.author.color;
+        list.append(el("div", { class: "msg" },
+          avatar,
           el("div", { class: "who" }, message.author.name, el("span", { class: "when", text: when(message.createdAt) })),
-          message.deleted ? el("div", { class: "text deleted", text: "Deleted" }) : (message.text ? el("div", { class: "text", text: message.text }) : null),
-          extras.length ? el("div", { class: "extra", text: extras.join(" · ") }) : null,
-          message.deleted ? el("span") : el("button", { class: "danger", onclick: async () => {
-            if (!confirm("Delete this message for everyone?")) return;
-            try { await api("/notes/" + encodeURIComponent(note.id) + "/messages/" + message.id, { method: "DELETE" }); toast("Message deleted"); reload(); }
-            catch (error) { toast(error.message); }
-          } }, "Delete"),
+          message.deleted ? el("div", { class: "text deleted", text: "Message deleted" }) : (message.text ? el("div", { class: "text", text: message.text }) : null),
+          extras.length ? el("div", { class: "extra", text: extras.join(", ") }) : null,
+          message.deleted ? el("span") : el("button", { class: "icon-btn danger", title: "Delete message", "aria-label": "Delete message from " + message.author.name, onclick: async () => {
+            const ok = await confirmAction({ title: "Delete this message?", body: "It’s removed for everyone in the chat.", action: "Delete message" });
+            if (ok) run(() => api(path + "/messages/" + message.id, { method: "DELETE" }), () => { toast("Message deleted"); refresh(); });
+          } }, icon("trash")),
         ));
       }
+      body.append(list);
     } else {
-      if (!note.files.length) body.append(el("p", { class: "muted", text: "No files." }));
+      if (!note.files.length) body.append(el("p", { class: "note-line", text: "No files shared in this note." }));
+      const list = el("div", { class: "files" });
       for (const file of note.files) {
-        body.append(el("div", { class: "file" },
-          el("span", { class: "name", text: file.name, title: file.name }),
-          el("span", { class: "muted small", text: bytes(file.size) + (file.uploadedBy ? ", by " + file.uploadedBy : "") }),
+        const isImage = /^image\\//.test(file.mime || "");
+        list.append(el("div", { class: "file" },
+          el("span", { class: "ficon" }, icon(isImage ? "image" : "file")),
+          el("span", { class: "name", title: file.name }, file.name, el("span", { class: "sub", text: bytes(file.size) + (file.uploadedBy ? ", shared by " + file.uploadedBy : "") })),
           el("a", { href: "/f/" + file.id, target: "_blank", rel: "noopener noreferrer" }, "View"),
-          el("button", { class: "danger", onclick: async () => {
-            if (!confirm("Delete “" + file.name + "”? Its share link stops working.")) return;
-            try { await api("/notes/" + encodeURIComponent(note.id) + "/files/" + file.id, { method: "DELETE" }); toast("File deleted"); reload(); loadStats(); }
-            catch (error) { toast(error.message); }
-          } }, "Delete"),
+          el("button", { class: "icon-btn danger", title: "Delete file", "aria-label": "Delete " + file.name, onclick: async () => {
+            const ok = await confirmAction({ title: "Delete this file?", body: "“" + file.name + "” is deleted and its share link stops working.", action: "Delete file" });
+            if (ok) run(() => api(path + "/files/" + file.id, { method: "DELETE" }), () => { toast("File deleted"); refresh(); });
+          } }, icon("trash")),
         ));
       }
+      body.append(list);
     }
 
     $("detail").replaceChildren(
-      el("p", { class: "muted small", style: "font-family:ui-monospace,monospace", text: "/" + note.id }),
-      el("h2", { text: note.title || "Untitled" }),
-      el("p", { class: "muted small", text: facts }),
-      actions, subtabs, body,
+      el("button", { class: "btn quiet back", onclick: closeDetail }, icon("back"), "All notes"),
+      el("div", { class: "d-id" }, el("span", { class: "mono", text: "/" + note.id })),
+      el("h2", { class: note.title ? null : "untitled", text: note.title || "Untitled" }),
+      facts, actions, subtabs, body,
     );
   }
 
@@ -413,18 +683,17 @@ main{min-height:0;display:grid}
     renderWords();
   }
   async function saveWords(next, message) {
-    try {
-      const data = await api("/blocked-words", { method: "PUT", body: JSON.stringify({ words: next }) });
+    run(() => api("/blocked-words", { method: "PUT", body: JSON.stringify({ words: next }) }), (data) => {
       words = data.words;
       renderWords();
       toast(message);
       loadStats();
-    } catch (error) { toast(error.message); }
+    });
   }
   function renderWords() {
-    $("word-count").textContent = words.length ? words.length + " blocked" : "Nothing blocked yet. Add the words people shouldn’t use.";
+    $("word-count").textContent = words.length ? plural(words.length, "word") + " blocked" : "Nothing is blocked yet. Add the words people shouldn’t use.";
     $("chips").replaceChildren(...[...words].sort((a, b) => a.localeCompare(b)).map((word) =>
-      el("span", { class: "chip" }, word, el("button", { title: "Unblock “" + word + "”", "aria-label": "Unblock " + word, onclick: () => saveWords(words.filter((w) => w !== word), "Unblocked “" + word + "”") }, "×"))));
+      el("span", { class: "chip" }, word, el("button", { title: "Unblock “" + word + "”", "aria-label": "Unblock " + word, onclick: () => saveWords(words.filter((w) => w !== word), "Unblocked “" + word + "”") }, icon("x")))));
     testSentence();
   }
   $("add-form").addEventListener("submit", (event) => {
@@ -437,20 +706,25 @@ main{min-height:0;display:grid}
   let testTimer;
   async function testSentence() {
     const text = $("test-text").value;
-    if (!text.trim()) { $("test-result").textContent = " "; $("test-result").className = "muted"; return; }
+    const out = $("test-result");
+    if (!text.trim()) { out.replaceChildren(); out.className = "result"; return; }
     try {
       const { match } = await api("/blocked-words/test", { method: "POST", body: JSON.stringify({ text }) });
-      $("test-result").textContent = match ? "Blocked: “" + match + "”" : "Allowed";
-      $("test-result").className = match ? "bad" : "ok";
-    } catch (error) { $("test-result").textContent = error.message; }
+      out.replaceChildren(icon(match ? "block" : "check"), match ? "Refused, it has “" + match + "”" : "Allowed");
+      out.className = "result " + (match ? "bad" : "ok");
+    } catch (error) { out.textContent = error.message; }
   }
   $("test-text").addEventListener("input", () => { clearTimeout(testTimer); testTimer = setTimeout(testSentence, 200); });
 
-  $("refresh").addEventListener("click", () => { loadStats(); loadNotes(); if (selected) openNote(selected); });
+  $("refresh").addEventListener("click", () => {
+    run(() => Promise.all([loadStats(), loadNotes(), selected ? openNote(selected, true) : null]), () => toast("Up to date"));
+  });
 
   async function start() {
     $("login").classList.add("hidden");
     $("app").classList.remove("hidden");
+    renderRows();
+    if (!selected) showPlaceholder("Pick a note to read its document, chat and files.");
     await Promise.all([loadStats(), loadNotes()]);
   }
 

@@ -80,6 +80,13 @@ export function useNoteChat(options: {
       setMessages((current) => current.map((m) => (m.id === payload.message.id ? payload.message : m)));
     }
 
+    /** The admin cleared this note's chat. */
+    function onChatCleared(payload: { noteId: string }) {
+      if (payload.noteId !== noteId) return;
+      setMessages([]);
+      setTyping([]);
+    }
+
     function onPresence(payload: PresenceList) {
       if (payload.noteId !== noteId) return;
       setOnline(payload.users);
@@ -94,12 +101,14 @@ export function useNoteChat(options: {
 
     socket.on("note:chat-message", onChatMessage);
     socket.on("note:chat-update", onChatUpdate);
+    socket.on("note:chat-cleared", onChatCleared);
     socket.on("note:presence", onPresence);
     socket.on("note:typing", onTyping);
     return () => {
       cancelled = true;
       socket.off("note:chat-message", onChatMessage);
       socket.off("note:chat-update", onChatUpdate);
+      socket.off("note:chat-cleared", onChatCleared);
       socket.off("note:presence", onPresence);
       socket.off("note:typing", onTyping);
     };

@@ -10,6 +10,8 @@ export type AdminSocketHooks = {
   noteDeleted(noteId: string): void;
   /** Shows changed chat messages (e.g. removed by the admin) to everyone in the note. */
   messagesChanged(noteId: string, messages: ChatMessage[]): void;
+  /** The admin cleared a note's whole chat: empty it for everyone who has the note open. */
+  chatCleared(noteId: string): void;
   /** The admin removed a note's password. */
   passwordRemoved(noteId: string): void;
 };

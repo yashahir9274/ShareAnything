@@ -814,6 +814,9 @@ export function attachSocketServer(httpServer: HttpServer) {
     messagesChanged: (noteId, messages) => {
       for (const message of messages) io.to(roomName(noteId)).emit("note:chat-update", { noteId, message });
     },
+    chatCleared: (noteId) => {
+      io.to(roomName(noteId)).emit("note:chat-cleared", { noteId });
+    },
     passwordRemoved: (noteId) => {
       io.to(roomName(noteId)).emit("note:lock-state", { noteId, locked: false, relockMinutes: null } satisfies LockStateEvent);
     },

@@ -65,6 +65,8 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_PATH: ${{ secrets.ADMIN_PATH }}
         run: |
           set -euo pipefail
           PORT="${SSH_PORT:-22}"
@@ -80,11 +82,14 @@ jobs:
             -e "$RSYNC_RSH" \
             ./ "${SSH_USER}@${SSH_HOST}:${PATH_ON_SERVER}/"
 
-          # GIF key → the server's .env (kept between deploys, never in git). Sent over stdin, not the command line.
-          if [ -n "${GIPHY_API_KEY:-}" ]; then
-            printf 'GIPHY_API_KEY=%s\n' "${GIPHY_API_KEY}" | ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
-              "cd '${PATH_ON_SERVER}' && touch .env && { grep -v '^GIPHY_API_KEY=' .env || true; cat; } > .env.tmp && mv .env.tmp .env && chmod 600 .env"
-          fi
+          # Secrets → the server's .env (kept between deploys, never in git). Sent over stdin, not the
+          # command line. Values are single-quoted for Docker Compose, so they can't contain a single quote.
+          for NAME in GIPHY_API_KEY ADMIN_PASSWORD ADMIN_PATH; do
+            VALUE="${!NAME:-}"
+            [ -n "$VALUE" ] || continue
+            printf "%s='%s'\n" "$NAME" "$VALUE" | ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
+              "cd '${PATH_ON_SERVER}' && touch .env && { grep -v '^${NAME}=' .env || true; cat; } > .env.tmp && mv .env.tmp .env && chmod 600 .env"
+          done
 
           ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
             "mkdir -p '${PATH_ON_SERVER}' && cd '${PATH_ON_SERVER}' && docker compose up -d --build --remove-orphans && docker compose ps"

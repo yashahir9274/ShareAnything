@@ -14,7 +14,7 @@ import type {
 } from "@/lib/note-types";
 import { getSocket, isSocketConnected, subscribeToConnection } from "@/lib/socket";
 
-export type Access = "loading" | "locked" | "open";
+export type Access = "loading" | "locked" | "open" | "unavailable";
 export type SaveState = "saved" | "syncing" | "error";
 
 /** Transaction origin for changes that came from the server, so they aren't echoed back. */
@@ -165,6 +165,8 @@ export function useNoteSync(noteId: string) {
       if (!result.ok) {
         setSaveState("error");
         setSaveError(result.error);
+        // This address can't be used (e.g. it has a blocked word): show why instead of "Opening…".
+        if (result.unavailable) setAccess("unavailable");
         return;
       }
       if (result.status === "locked") {
@@ -203,6 +205,17 @@ export function useNoteSync(noteId: string) {
     socket.on("note:yupdate", handleRemote);
     socket.on("note:lock-state", handleLockState);
     socket.on("note:locked", handleLocked);
+    // The site admin deleted this note: start a fresh one and say why.
+    function handleDeleted(payload: { noteId: string }) {
+      if (payload.noteId !== noteId) return;
+      try {
+        sessionStorage.setItem("shareanything:note-deleted", noteId);
+      } catch {
+        // ignore
+      }
+      window.location.replace("/");
+    }
+    socket.on("note:deleted", handleDeleted);
 
     return () => {
       cancelled = true;
@@ -211,6 +224,7 @@ export function useNoteSync(noteId: string) {
       socket.off("note:yupdate", handleRemote);
       socket.off("note:lock-state", handleLockState);
       socket.off("note:locked", handleLocked);
+      socket.off("note:deleted", handleDeleted);
     };
   }, [connected, noteId, doc, flush, applySnapshot, setAccess, resync]);
 

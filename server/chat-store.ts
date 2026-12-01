@@ -251,3 +251,40 @@ export async function deleteForEveryone(noteId: string, messageId: unknown, secr
     return [tombstone, ...replies].map(publicMessage);
   });
 }
+
+// ---- admin ----------------------------------------------------------------
+
+/** Message count and when the last one was sent. */
+export async function adminChatInfo(noteId: string) {
+  const messages = await load(noteId).catch(() => [] as ChatMessage[]);
+  return { count: messages.length, lastAt: messages[messages.length - 1]?.createdAt ?? null };
+}
+
+/** Every message (newest last), for the admin. */
+export async function adminMessages(noteId: string) {
+  return (await load(noteId)).map(publicMessage);
+}
+
+/** Deletes any message for everyone (admin moderation). Returns the messages that changed. */
+export async function adminRemoveMessage(noteId: string, messageId: string): Promise<ChatMessage[]> {
+  return withLock(noteId, async () => {
+    const messages = [...(await load(noteId))];
+    const index = messages.findIndex((m) => m.id === messageId);
+    if (index < 0) throw new ChatError("That message is no longer available");
+    const { id, author, createdAt } = messages[index];
+    const tombstone: ChatMessage = { id, author, createdAt, text: "", deleted: true };
+    messages[index] = tombstone;
+    const replies = refreshReplies(messages, tombstone);
+    histories.set(noteId, Promise.resolve(messages));
+    await save(noteId, messages);
+    return [tombstone, ...replies].map(publicMessage);
+  });
+}
+
+/** Removes a note's whole chat. */
+export async function adminDeleteChat(noteId: string) {
+  return withLock(noteId, async () => {
+    histories.delete(noteId);
+    await fs.rm(chatPath(noteId), { force: true });
+  });
+}

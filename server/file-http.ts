@@ -5,6 +5,7 @@ import { isValidNoteId } from "../src/lib/note-types";
 import { cleanUser } from "../src/lib/chat";
 import { FileError, fileBlobPath, getFile, saveUpload } from "./file-store";
 import { checkNoteAccess } from "./note-store";
+import { blockedMessage, findBlocked, maskBlocked } from "./blocked-words";
 
 /**
  * HTTP endpoints for the media manager, handled before Next.js:
@@ -69,9 +70,16 @@ async function handleUpload(req: IncomingMessage, res: ServerResponse, noteId: s
       id: String(req.headers["x-user-id"] ?? ""),
       name: decodeURIComponent(String(req.headers["x-user-name"] ?? "")),
     });
-    if (user) uploader = { id: user.id, name: user.name };
+    if (user) uploader = { id: user.id, name: maskBlocked(user.name) };
   } catch {
     // bad encoding: upload anonymously
+  }
+
+  const blockedName = findBlocked(name);
+  if (blockedName) {
+    req.resume(); // drain the body so the connection can be reused
+    sendJson(res, 400, { error: `File name: ${blockedMessage(blockedName)}` });
+    return;
   }
 
   try {

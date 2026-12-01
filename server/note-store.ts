@@ -15,6 +15,7 @@ import { createNoteId } from "../src/lib/id";
 import { NOTE_LIMITS, isValidNoteId, type NoteSnapshot } from "../src/lib/note-types";
 import { editorSchema, validateNoteDoc } from "./doc-validator";
 import { sanitizeNoteHtml } from "./sanitize";
+import { findNewBlocked } from "./blocked-words";
 
 const scryptAsync = promisify(scrypt) as (
   password: string,
@@ -242,6 +243,11 @@ setInterval(async () => {
 // ---- access tokens -------------------------------------------------------
 
 let secretPromise: Promise<Buffer> | null = null;
+/** The server's signing secret (also used to sign admin sessions). */
+export function serverSecret(): Promise<Buffer> {
+  return getSecret();
+}
+
 function getSecret(): Promise<Buffer> {
   secretPromise ??= (async () => {
     const fromEnv = process.env.SHAREANYTHING_SECRET;
@@ -433,6 +439,8 @@ export async function applyNoteUpdate(id: string, update: Uint8Array): Promise<v
     Y.applyUpdate(trial, update);
     const error = validateNoteDoc(trial);
     if (error) throw new NoteInputError(error);
+    const blocked = findNewBlocked(docText(note.doc), docText(trial));
+    if (blocked) throw new NoteInputError(`“${blocked}” isn’t allowed here`);
     if (Y.encodeStateAsUpdate(trial).byteLength > NOTE_LIMITS.docMaxBytes) {
       throw new NoteInputError("Note is too large");
     }
@@ -474,4 +482,133 @@ export async function noteLabel(id: string): Promise<string> {
   const note = await getLive(id);
   const title = note.password ? "" : note.doc.getText(TITLE_FIELD).toString().trim();
   return title ? title.slice(0, 60) : `/${id}`;
+}
+
+/** Plain text of a note (title + body), paragraphs on their own lines. */
+export function docText(doc: Y.Doc) {
+  const body = doc
+    .getXmlFragment(BODY_FIELD)
+    .toString()
+    .replace(/<[^>]+>/g, "\n")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+  return `${doc.getText(TITLE_FIELD).toString()}\n${body}`;
+}
+
+// ---- admin ----------------------------------------------------------------
+
+export type AdminNoteSummary = {
+  id: string;
+  title: string;
+  protected: boolean;
+  relockMinutes: number | null;
+  createdAt: string;
+  updatedAt: string;
+  textLength: number;
+};
+
+/** Ids of every note on disk or open in memory (admin list). */
+export async function adminNoteIds(): Promise<string[]> {
+  const ids = new Set(live.keys());
+  try {
+    for (const name of await fs.readdir(NOTES_DIR)) {
+      const match = /^([A-Za-z0-9_-]{1,64})\.json$/.exec(name);
+      if (match && isValidNoteId(match[1])) ids.add(match[1]);
+    }
+  } catch {
+    // no notes yet
+  }
+  return [...ids];
+}
+
+/** A note's basics without keeping it in memory. Null if it isn't a note file. */
+export async function adminNoteSummary(id: string): Promise<AdminNoteSummary | null> {
+  const open = live.get(id);
+  if (open) {
+    const note = await open.catch(() => null);
+    if (!note) return null;
+    const text = docText(note.doc);
+    return {
+      id,
+      title: note.doc.getText(TITLE_FIELD).toString(),
+      protected: Boolean(note.password),
+      relockMinutes: note.relockMinutes,
+      createdAt: note.createdAt,
+      updatedAt: note.updatedAt,
+      textLength: text.trim().length,
+    };
+  }
+  try {
+    const stored = JSON.parse(await fs.readFile(notePath(id), "utf8")) as Partial<StoredNoteV2> & {
+      title?: string;
+      content?: string;
+      html?: string;
+      passwordHash?: string | null;
+    };
+    if (stored.version === 2 && typeof stored.ydoc === "string") {
+      const doc = new Y.Doc();
+      try {
+        Y.applyUpdate(doc, Buffer.from(stored.ydoc, "base64"));
+        return {
+          id,
+          title: doc.getText(TITLE_FIELD).toString(),
+          protected: Boolean(stored.password),
+          relockMinutes: stored.relockMinutes ?? null,
+          createdAt: stored.createdAt ?? "",
+          updatedAt: stored.updatedAt ?? "",
+          textLength: docText(doc).trim().length,
+        };
+      } finally {
+        doc.destroy();
+      }
+    }
+    if ("title" in stored || "content" in stored || "html" in stored) {
+      return {
+        id,
+        title: stored.title ?? "",
+        protected: Boolean(stored.password || stored.passwordHash),
+        relockMinutes: null,
+        createdAt: stored.createdAt ?? "",
+        updatedAt: stored.updatedAt ?? "",
+        textLength: String(stored.content ?? stored.html ?? "").length,
+      };
+    }
+  } catch {
+    // unreadable
+  }
+  return null;
+}
+
+/** Everything about a note's text, for the admin (works on protected notes too). */
+export async function adminNoteDetail(id: string) {
+  const note = await getLive(id);
+  return {
+    exists: note.exists,
+    title: note.doc.getText(TITLE_FIELD).toString(),
+    text: docText(note.doc).split("\n").slice(1).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 100_000),
+    protected: Boolean(note.password),
+    relockMinutes: note.relockMinutes,
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+  };
+}
+
+/** Removes a note's document for good (the admin's "Delete note"). */
+export async function adminDeleteNote(id: string) {
+  if (!isValidNoteId(id)) throw new NoteInputError("Invalid note id");
+  const open = live.get(id);
+  if (open) {
+    live.delete(id);
+    const note = await open.catch(() => null);
+    if (note) {
+      if (note.saveTimer) clearTimeout(note.saveTimer);
+      note.saveTimer = null;
+      note.dirty = false;
+      await note.saving.catch(() => {});
+      note.doc.destroy();
+    }
+  }
+  await fs.rm(notePath(id), { force: true });
 }

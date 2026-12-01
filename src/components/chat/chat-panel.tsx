@@ -36,7 +36,18 @@ import {
   useCanHover,
   type MessageMenuItem,
 } from "./message-extras";
-import { setIdentityName, type Identity } from "@/lib/identity";
+import { clearIdentityName, setIdentityName, type Identity } from "@/lib/identity";
+import { getSocket } from "@/lib/socket";
+
+/** Asks the server whether a name is allowed (blocked words). Resolves to a problem or null. */
+async function checkName(name: string): Promise<string | null> {
+  try {
+    const result = (await getSocket().timeout(6000).emitWithAck("name:check", { name })) as { ok: boolean; error?: string };
+    return result.ok ? null : (result.error ?? "That name isn’t allowed.");
+  } catch {
+    return null; // offline: the server still refuses blocked names when you chat
+  }
+}
 import { Avatar } from "./avatars";
 
 type ChatPanelProps = {
@@ -608,8 +619,29 @@ export function ChatPanel({
       confirmLabel: "Save",
       validate: (value) => (value ? null : "Enter a name."),
     });
-    if (name) setIdentityName(name);
+    if (!name) return;
+    const problem = await checkName(name);
+    if (problem) {
+      dialogs.notify(problem, "error");
+      return;
+    }
+    setIdentityName(name);
   }
+
+  // A name chosen before a word was blocked: ask for a new one.
+  const namedAs = identity?.named ? identity.name : null;
+  useEffect(() => {
+    if (!namedAs) return;
+    let cancelled = false;
+    void checkName(namedAs).then((problem) => {
+      if (cancelled || !problem) return;
+      clearIdentityName();
+      setError(problem);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [namedAs]);
 
   const me = identity?.id;
 
@@ -829,8 +861,17 @@ export function ChatPanel({
         {identity && !identity.named ? (
           <form
             className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 sm:flex-row sm:items-center"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
+              if (!nameDraft.trim()) {
+                setError("Enter a name to start chatting.");
+                return;
+              }
+              const problem = await checkName(nameDraft);
+              if (problem) {
+                setError(problem);
+                return;
+              }
               if (!setIdentityName(nameDraft)) setError("Enter a name to start chatting.");
               else setError("");
             }}

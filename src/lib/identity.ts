@@ -111,3 +111,9 @@ function subscribe(onChange: () => void) {
 export function useIdentity(): Identity | null {
   return useSyncExternalStore(subscribe, getIdentity, () => null);
 }
+
+/** Back to "Guest 1234" (e.g. the name chosen has a blocked word), so the name box shows again. */
+export function clearIdentityName() {
+  const fresh = create();
+  save({ ...getIdentity(), name: fresh.name, named: false });
+}

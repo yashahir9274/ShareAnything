@@ -4,11 +4,13 @@ import path from "path";
 import next from "next";
 import { handleEmojiRequest } from "./emoji-http";
 import { handleGifRequest } from "./gif-http";
+import { handleAdminRequest } from "./admin";
 import { handleManifestRequest } from "./manifest-http";
 import { handleFileRequest } from "./file-http";
 import { handleNewNoteRequest } from "./new-note-http";
 import { flushAllNotes } from "./note-store";
 import { flushSeen } from "./seen-store";
+import { loadBlockedWords } from "./blocked-words";
 import { attachSocketServer } from "./socket";
 
 // One process, one port: Next.js pages/API and Socket.io share an origin,
@@ -18,6 +20,7 @@ const port = Number(process.env.PORT || 3000);
 // HOST, not HOSTNAME: Docker sets HOSTNAME to the container id. Unset = listen on every interface.
 const host = process.env.HOST || undefined;
 
+loadBlockedWords();
 const httpServer = createServer();
 const app = next({ dev, hostname: host ?? "localhost", port, httpServer });
 const handle = app.getRequestHandler();
@@ -55,6 +58,8 @@ app
       if (handleManifestRequest(req, res)) return;
       // GIF search (GIPHY, key kept on the server).
       if (handleGifRequest(req, res)) return;
+      // Admin panel (its own secret path; see server/admin.ts).
+      if (handleAdminRequest(req, res)) return;
       // Media manager uploads/downloads (streamed; they never touch Next.js).
       if (handleFileRequest(req, res)) return;
       // "/" and "New note": unique ids are handed out here, never in the browser.

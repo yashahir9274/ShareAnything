@@ -253,3 +253,38 @@ export async function renameFile(noteId: string, fileId: string, newName: string
     return toPublic(updated);
   });
 }
+
+// ---- admin ----------------------------------------------------------------
+
+/** Removes every file in a note (blobs, details and the list). */
+export async function adminDeleteNoteFiles(noteId: string) {
+  return withLock(noteId, async () => {
+    const files = await loadManifest(noteId);
+    await Promise.all(
+      files.flatMap((file) => [fs.rm(blobPath(file.id), { force: true }), fs.rm(metaPath(file.id), { force: true })]),
+    );
+    manifests.delete(noteId);
+    await fs.rm(manifestPath(noteId), { force: true });
+  });
+}
+
+/** Files and bytes per note, across the whole site. */
+export async function adminFileTotals() {
+  const perNote = new Map<string, { count: number; bytes: number }>();
+  let count = 0;
+  let bytes = 0;
+  try {
+    for (const name of await fs.readdir(MANIFEST_DIR)) {
+      const match = /^(.+)\.files\.json$/.exec(name);
+      if (!match) continue;
+      const files = await loadManifest(match[1]).catch(() => [] as StoredFile[]);
+      const size = files.reduce((sum, file) => sum + file.size, 0);
+      perNote.set(match[1], { count: files.length, bytes: size });
+      count += files.length;
+      bytes += size;
+    }
+  } catch {
+    // no files yet
+  }
+  return { count, bytes, perNote };
+}

@@ -180,3 +180,22 @@ export async function countSubscriptions(noteId: string, userId: string) {
 export async function subscribedUserIds(noteId: string) {
   return new Set((await load(noteId)).map((entry) => entry.userId));
 }
+
+/** Removes a note's push subscriptions (when the note is deleted). */
+export function adminDeletePush(noteId: string) {
+  return withLock(noteId, () => save(noteId, []));
+}
+
+/** Total push subscriptions across all notes. */
+export async function adminPushTotal() {
+  let total = 0;
+  try {
+    for (const name of await fs.readdir(NOTES_DIR)) {
+      const match = /^(.+)\.push\.json$/.exec(name);
+      if (match) total += (await load(match[1])).length;
+    }
+  } catch {
+    // none
+  }
+  return total;
+}

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { GIF_ID_PATTERN, type GifResult } from "../src/lib/gifs";
+import { findBlocked } from "./blocked-words";
 
 /**
  * GIF search for the chat's GIF tab, via GIPHY. The API key stays on the server.
@@ -72,6 +73,12 @@ export function handleGifRequest(req: IncomingMessage, res: ServerResponse): boo
     send(res, 200, { enabled: Boolean(apiKey()) });
     return true;
   }
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 50);
+  // Searching for a blocked word finds nothing.
+  if (q && findBlocked(q)) {
+    send(res, 200, { results: [], next: null });
+    return true;
+  }
   if (!apiKey()) {
     send(res, 503, { error: "GIFs aren’t set up on this server yet." });
     return true;
@@ -81,7 +88,6 @@ export function handleGifRequest(req: IncomingMessage, res: ServerResponse): boo
     return true;
   }
 
-  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 50);
   const offset = Math.min(Math.max(0, Number(url.searchParams.get("offset")) || 0), 4975);
   const rating = RATINGS.has(process.env.GIF_RATING ?? "") ? process.env.GIF_RATING! : "r";
   const key = `${q.toLowerCase()}|${offset}|${rating}`;

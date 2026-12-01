@@ -22,6 +22,9 @@ services:
       # the deploy workflow writes it there from the GIPHY_API_KEY GitHub secret.
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
       GIF_RATING: "${GIF_RATING:-r}"
+      # Admin panel: sign-in password (10+ characters; the panel is off without it) and its address.
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      ADMIN_PATH: "${ADMIN_PATH:-/sa-control-room}"
     volumes:
       - shareanything-data:/app/.data
     healthcheck:

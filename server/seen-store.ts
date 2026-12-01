@@ -84,3 +84,11 @@ export async function flushSeen() {
   }
   await Promise.all(pending.map((noteId) => save(noteId).catch(() => {})));
 }
+
+/** Forgets a note's last-seen times (when the note is deleted). */
+export async function adminDeleteSeen(noteId: string) {
+  clearTimeout(timers.get(noteId));
+  timers.delete(noteId);
+  cache.delete(noteId);
+  await fs.rm(seenPath(noteId), { force: true });
+}

@@ -131,6 +131,18 @@ export function Notepad({ noteId }: NotepadProps) {
 
   const { notify: showNotice } = useDialogs();
 
+  // Arrived here because the admin deleted the note you had open.
+  useEffect(() => {
+    let deleted: string | null = null;
+    try {
+      deleted = sessionStorage.getItem("shareanything:note-deleted");
+      sessionStorage.removeItem("shareanything:note-deleted");
+    } catch {
+      // ignore
+    }
+    if (deleted) showNotice(`/${deleted} was removed by the site admin. This is a new note.`, "error");
+  }, [showNotice]);
+
   /** First time someone opens Chat: ask for notification permission (once, ever, per device). */
   const askNotificationsOnce = useCallback(async () => {
     const result = await askOnceForNotifications();
@@ -294,6 +306,25 @@ export function Notepad({ noteId }: NotepadProps) {
   if (access === "loading") {
     return (
       <NoteShell noteId={noteId} status={connected ? "Opening…" : "Connecting…"} />
+    );
+  }
+
+  if (access === "unavailable") {
+    return (
+      <div className="atmosphere flex min-h-dvh items-center justify-center px-6">
+        <div className="editor-shell paper-grain w-full max-w-md rounded-[28px] border border-line bg-paper-elevated p-8 animate-fade-up">
+          <p className="font-display text-sm text-accent">ShareAnything</p>
+          <h1 className="mt-3 font-display text-3xl leading-tight text-ink">This note can’t be opened</h1>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">{saveError}</p>
+          <button
+            type="button"
+            onClick={() => void createFreshNote()}
+            className="mt-6 w-full rounded-full bg-strong px-5 py-3 text-sm font-semibold text-on-strong transition hover:bg-strong/90"
+          >
+            Start a new note
+          </button>
+        </div>
+      </div>
     );
   }
 

@@ -34,6 +34,15 @@ import {
   subscribedUserIds,
 } from "./push";
 import { markSeen, seenPeople } from "./seen-store";
+import { blockedMessage, findBlocked, maskBlocked } from "./blocked-words";
+import { setAdminSocketHooks } from "./admin-hooks";
+import { adminNoteSummary } from "./note-store";
+
+/** A name shown to others, with blocked words starred out. */
+function shownUser<T extends { name: string }>(user: T): T {
+  const name = maskBlocked(user.name);
+  return name === user.name ? user : { ...user, name };
+}
 import type { PushPayload } from "../src/lib/push-types";
 import { cleanGif } from "../src/lib/gifs";
 import { FileError, deleteFile, fileEvents, listFiles, renameFile } from "./file-store";
@@ -41,6 +50,7 @@ import { isValidFileId, type FileEvent } from "../src/lib/files";
 import {
   CHAT_LIMITS,
   cleanUser,
+  cleanName,
   type ChatAttachment,
   type ChatMessage,
   type AwayUser,
@@ -319,10 +329,29 @@ export function attachSocketServer(httpServer: HttpServer) {
         : undefined;
     const clientKey = forwarded || socket.handshake.address;
 
+    // Before a name is used: blocked words aren't allowed in names.
+    socket.on("name:check", (input: { name?: unknown }, ack: unknown) => {
+      const reply = safeAck<object>(ack);
+      const name = cleanName(input?.name);
+      if (!name) return reply({ ok: false, error: "Enter a name." });
+      const blocked = findBlocked(name);
+      if (blocked) return reply({ ok: false, error: `That name has a word that isn’t allowed (“${blocked}”). Pick another.` });
+      reply({ ok: true, name });
+    });
+
     socket.on("note:join", async (input: { noteId?: unknown; token?: unknown }, ack: unknown) => {
       const reply = safeAck<JoinResult>(ack);
       const noteId = input?.noteId;
       if (!isValidNoteId(noteId)) return reply({ ok: false, error: "Invalid note id" });
+      // A new note can't be made at an address with a blocked word ("/bad-word"); existing ones still open.
+      const blockedId = findBlocked(noteId.replace(/[-_]+/g, " "));
+      if (blockedId && !(await adminNoteSummary(noteId))) {
+        return reply({
+          ok: false,
+          unavailable: true,
+          error: `This note address isn’t allowed (“${blockedId}”). Start a new note instead.`,
+        });
+      }
       try {
         const result = await openNote(noteId, input.token);
         if (result.status === "locked") {
@@ -469,6 +498,8 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!isValidFileId(input.fileId) || typeof input.name !== "string" || !input.name.trim()) {
           return reply({ ok: false, error: "Invalid name" });
         }
+        const blockedName = findBlocked(input.name);
+        if (blockedName) return reply({ ok: false, error: blockedMessage(blockedName) });
         try {
           const file = await renameFile(input.noteId, input.fileId, input.name);
           reply({ ok: true, file });
@@ -483,7 +514,7 @@ export function attachSocketServer(httpServer: HttpServer) {
     socket.on("note:presence", (input: { noteId?: unknown; user?: unknown }) => {
       if (!hasAccess(socket, input?.noteId)) return;
       const user = cleanUser(input.user);
-      if (user) setPresence(socket.id, input.noteId, user);
+      if (user) setPresence(socket.id, input.noteId, shownUser(user));
     });
 
     socket.on("note:chat-history", async (input: { noteId?: unknown }, ack: unknown) => {
@@ -517,6 +548,13 @@ export function attachSocketServer(httpServer: HttpServer) {
         const author = cleanUser(input.user);
         if (!author) return reply({ ok: false, error: "Set your name first" });
         if (!allowSend(socket.id)) return reply({ ok: false, error: "You’re sending messages too fast" });
+        // Blocked words (admin list): not in messages, and not in the name people see.
+        const blockedText = typeof input.text === "string" ? findBlocked(input.text) : null;
+        if (blockedText) return reply({ ok: false, error: blockedMessage(blockedText) });
+        const blockedAuthor = findBlocked(author.name);
+        if (blockedAuthor) {
+          return reply({ ok: false, error: `Your name has a word that isn’t allowed (“${blockedAuthor}”). Change your name to chat.` });
+        }
 
         // Attachments must be files already in this note's Files.
         let attachments: ChatAttachment[] = [];
@@ -616,6 +654,8 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         if (!allowSend(socket.id)) return reply({ ok: false, error: "You’re sending messages too fast" });
         try {
+          const blockedEdit = typeof input.text === "string" ? findBlocked(input.text) : null;
+          if (blockedEdit) return reply({ ok: false, error: blockedMessage(blockedEdit) });
           const changed = await editMessage(input.noteId, input.messageId, input.secret, input.text, input.mentions);
           for (const message of changed) io.to(roomName(input.noteId)).emit("note:chat-update", { noteId: input.noteId, message });
           reply({ ok: true, message: changed[0] });
@@ -649,7 +689,7 @@ export function attachSocketServer(httpServer: HttpServer) {
       if (!hasAccess(socket, input?.noteId)) return;
       const user = cleanUser(input.user);
       if (!user) return;
-      socket.to(roomName(input.noteId)).emit("note:typing", { noteId: input.noteId, user } satisfies TypingEvent);
+      socket.to(roomName(input.noteId)).emit("note:typing", { noteId: input.noteId, user: shownUser(user) } satisfies TypingEvent);
     });
 
     socket.on("note:looking", (input: { noteId?: unknown; looking?: unknown; view?: unknown }) => {
@@ -760,6 +800,23 @@ export function attachSocketServer(httpServer: HttpServer) {
     if (event.type === "added" && !event.viaChat) {
       void notifyNote(event.noteId, event.uploaderId, "files", `${event.file.uploadedBy ?? "Someone"} shared a file`);
     }
+  });
+
+  // What the admin panel can do to live connections.
+  setAdminSocketHooks({
+    onlineCount: () => io.engine.clientsCount,
+    openNotes: () => new Map([...presence.keys()].map((noteId) => [noteId, presenceList(noteId).length])),
+    noteDeleted: (noteId) => {
+      io.to(roomName(noteId)).emit("note:deleted", { noteId });
+      io.in(roomName(noteId)).socketsLeave(roomName(noteId));
+      presence.delete(noteId);
+    },
+    messagesChanged: (noteId, messages) => {
+      for (const message of messages) io.to(roomName(noteId)).emit("note:chat-update", { noteId, message });
+    },
+    passwordRemoved: (noteId) => {
+      io.to(roomName(noteId)).emit("note:lock-state", { noteId, locked: false, relockMinutes: null } satisfies LockStateEvent);
+    },
   });
 
   return io;

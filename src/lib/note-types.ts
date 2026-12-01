@@ -50,7 +50,7 @@ export type AckResult<T = object> =
 export type JoinResult =
   | { ok: true; status: "open"; note: NoteSnapshot }
   | { ok: true; status: "locked" }
-  | { ok: false; error: string };
+  | { ok: false; error: string; unavailable?: boolean };
 
 export type UnlockResult = AckResult<{ token: string; note: NoteSnapshot }>;
 

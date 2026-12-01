@@ -1,0 +1,25 @@
+import type { ChatMessage } from "../src/lib/chat";
+
+/** What the admin panel needs from the live (Socket.io) side. Set by socket.ts at startup. */
+export type AdminSocketHooks = {
+  /** Open connections right now. */
+  onlineCount(): number;
+  /** Notes someone has open right now, with how many people. */
+  openNotes(): Map<string, number>;
+  /** Tells everyone in a deleted note and closes it for them. */
+  noteDeleted(noteId: string): void;
+  /** Shows changed chat messages (e.g. removed by the admin) to everyone in the note. */
+  messagesChanged(noteId: string, messages: ChatMessage[]): void;
+  /** The admin removed a note's password. */
+  passwordRemoved(noteId: string): void;
+};
+
+let hooks: AdminSocketHooks | null = null;
+
+export function setAdminSocketHooks(value: AdminSocketHooks) {
+  hooks = value;
+}
+
+export function adminSocket(): AdminSocketHooks | null {
+  return hooks;
+}

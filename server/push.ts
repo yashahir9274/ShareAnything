@@ -180,7 +180,10 @@ export async function sendPush(noteId: string, skipUserIds: Set<string>, payload
     targets.map(async (entry) => {
       const subscription = { endpoint: entry.endpoint, keys: entry.keys } as PushSubscription;
       try {
-        const response = await webpush.sendNotification(subscription, body, { TTL: 60 * 60 * 12, urgency: "high", topic: payload.topic });
+        // Apple refuses our Topic header (400 BadWebPushTopic) although it's valid by the spec.
+        // A topic only lets a newer push replace an undelivered older one, so Apple goes without.
+        const topic = pushService(entry.endpoint) === "Apple" ? undefined : payload.topic;
+        const response = await webpush.sendNotification(subscription, body, { TTL: 60 * 60 * 12, urgency: "high", ...(topic ? { topic } : {}) });
         results.set(entry.endpoint, { at: Date.now(), ok: true, status: response.statusCode });
       } catch (error) {
         const { statusCode: status, body: reply } = error as { statusCode?: number; body?: string };

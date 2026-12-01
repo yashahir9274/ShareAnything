@@ -18,6 +18,9 @@ import { NoteShell } from "@/components/note-shell";
 import { ProtectDialog, describeMinutes } from "@/components/protect-dialog";
 import { ThemeMenu } from "@/components/theme-menu";
 import { NotificationMenu } from "@/components/chat/notification-menu";
+import { InstallAppButton } from "@/components/install-app";
+import { APP_START_PATH, rememberNote, useInstallState } from "@/lib/install";
+import Link from "next/link";
 import { Brand } from "@/components/logo";
 import { RichTextEditor, type EditorStats } from "@/components/rich-text-editor";
 import { META_FIELD, TITLE_FIELD } from "@/lib/editor-extensions";
@@ -234,6 +237,15 @@ export function Notepad({ noteId }: NotepadProps) {
     [noteId, setView, viewUrl],
   );
 
+  // Recent notes on the start screen.
+  useEffect(() => {
+    if (access !== "open") return;
+    const timer = window.setTimeout(() => rememberNote(noteId, title.trim()), 600);
+    return () => window.clearTimeout(timer);
+  }, [access, noteId, title]);
+
+  const { installed: inApp } = useInstallState();
+
   const filesState = useNoteFiles(noteId, access === "open", connected, onOthersUpload);
   const { upload } = filesState;
   const chat = useNoteChat({ noteId, enabled: access === "open", connected, identity, onMessage: onChatMessage });
@@ -407,12 +419,20 @@ export function Notepad({ noteId }: NotepadProps) {
   return (
     <div className="app-frame atmosphere relative flex flex-col">
       <header data-kb-hide className="relative z-30 mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between gap-4 px-5 pb-3 pt-4 sm:px-8 sm:pt-5">
-        <NewNoteLink className="group min-w-0">
-          <Brand tagline="Write together live. Share anything." />
-        </NewNoteLink>
+        {inApp ? (
+          // In the installed app the logo goes back to the start screen (open by name, recent notes).
+          <Link href={APP_START_PATH} className="group min-w-0" aria-label="ShareAnything start screen">
+            <Brand tagline="Write together live. Share anything." />
+          </Link>
+        ) : (
+          <NewNoteLink className="group min-w-0">
+            <Brand tagline="Write together live. Share anything." />
+          </NewNoteLink>
+        )}
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeMenu />
+          <InstallAppButton />
           <NotificationMenu noteId={noteId} userId={identity?.id} />
           <button
             type="button"

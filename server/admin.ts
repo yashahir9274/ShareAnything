@@ -305,7 +305,7 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
       return sendJson(res, 200, { ok: true });
     }
     if (rest === "/password" && method === "DELETE") {
-      await setNotePassword(id, null, null);
+      await setNotePassword(id, null, null, { force: true });
       adminSocket()?.passwordRemoved(id);
       return sendJson(res, 200, { ok: true });
     }
@@ -353,7 +353,7 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
     const fileMatch = /^\/files\/([^/]+)$/.exec(rest);
     if (fileMatch && method === "DELETE") {
       if (!isValidFileId(fileMatch[1])) return sendJson(res, 400, { error: "Invalid file" });
-      await deleteFile(id, fileMatch[1]); // tells everyone in the note itself
+      await deleteFile(id, fileMatch[1], { force: true }); // tells everyone in the note itself
       return sendJson(res, 200, { ok: true });
     }
   }

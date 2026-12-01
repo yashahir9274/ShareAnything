@@ -1,10 +1,96 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type InputHTMLAttributes } from "react";
 import { useDialogs } from "@/components/dialogs";
 import { Modal } from "@/components/media/modal";
 import { SelectMenu, type SelectOption } from "@/components/ui/select-menu";
 import { NOTE_LIMITS } from "@/lib/note-types";
+import { getIdentity } from "@/lib/identity";
+import { getSocket } from "@/lib/socket";
+import type { PasswordChange } from "@/lib/use-note-sync";
+
+function EyeIcon({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {open ? null : <path d="m3 3 18 18" />}
+    </svg>
+  );
+}
+
+/** A password field with a show / hide (eye) button. Used for every password in the app. */
+export function PasswordInput({
+  value,
+  onChange,
+  className = "",
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "onChange" | "value"> & { value: string; onChange: (value: string) => void }) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className={`flex items-center rounded-2xl border border-line bg-surface transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 ${className}`}>
+      <input
+        {...rest}
+        type={show ? "text" : "password"}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        className="min-w-0 flex-1 bg-transparent px-4 py-3 text-base normal-case tracking-normal text-ink outline-none placeholder:text-ink-muted/70 sm:text-sm"
+      />
+      <button
+        type="button"
+        onClick={() => setShow((value) => !value)}
+        aria-label={show ? "Hide password" : "Show password"}
+        aria-pressed={show}
+        title={show ? "Hide password" : "Show password"}
+        className={`mr-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl transition hover:bg-paper ${show ? "text-accent" : "text-ink-muted hover:text-ink"}`}
+      >
+        <EyeIcon open={show} />
+      </button>
+    </span>
+  );
+}
+
+/** Shown once after a password is set or reset: the code that lets you reset it if you forget it. */
+export function RecoveryCodeView({ code, onDone }: { code: string; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // ignore
+    }
+  }
+  return (
+    <div className="space-y-4 p-5 sm:p-6">
+      <p className="text-sm leading-6 text-ink">
+        If you forget the password, this code lets you set a new one. Keep it somewhere safe, like your notes app or a password manager. It’s shown only once.
+      </p>
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3">
+        <code className="select-all font-mono text-lg font-semibold tracking-[0.12em] text-ink" aria-label="Recovery code">{code}</code>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition hover:border-ink/20"
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <p className="text-xs leading-5 text-ink-muted">This device can also reset the password without the code, because it set it.</p>
+      <button
+        type="button"
+        onClick={onDone}
+        className="w-full rounded-full bg-strong px-5 py-3 text-sm font-semibold text-on-strong transition hover:bg-strong/90"
+      >
+        I’ve saved it
+      </button>
+    </div>
+  );
+}
 
 const PRESETS: Array<{ label: string; minutes: number | null; group?: string }> = [
   { label: "Never", minutes: null },
@@ -55,23 +141,44 @@ function initialChoice(relock: number | null) {
 }
 
 export function ProtectDialog({
+  noteId,
   locked,
   relockMinutes,
   onSave,
   onRemove,
   onClose,
 }: {
+  noteId: string;
   locked: boolean;
   relockMinutes: number | null;
-  /** password undefined = keep the current one. Resolves to an error message or null. */
-  onSave: (password: string | undefined, relockMinutes: number | null) => Promise<string | null>;
-  onRemove: () => Promise<string | null>;
+  /** password undefined = keep the current one. Resolves to an error, or a recovery code for a new password. */
+  onSave: (password: string | undefined, relockMinutes: number | null) => Promise<PasswordChange>;
+  onRemove: () => Promise<PasswordChange>;
   onClose: () => void;
 }) {
   const dialogs = useDialogs();
   const initial = initialChoice(relockMinutes);
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  // Locked notes: only the device that set the password may change it. null = still checking.
+  const [mine, setMine] = useState<boolean | null>(locked ? null : true);
+
+  useEffect(() => {
+    if (!locked) return;
+    let cancelled = false;
+    getSocket()
+      .timeout(8000)
+      .emitWithAck("note:password-owner", { noteId, secret: getIdentity().secret })
+      .then((result: { ok: boolean; mine?: boolean }) => {
+        if (!cancelled) setMine(result.ok ? Boolean(result.mine) : true);
+      })
+      .catch(() => {
+        if (!cancelled) setMine(true); // can't tell: the server still refuses if it isn't
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locked, noteId]);
   const [choice, setChoice] = useState(initial.choice);
   const [amount, setAmount] = useState(initial.amount);
   const [unit, setUnit] = useState<Unit>(initial.unit);
@@ -94,9 +201,10 @@ export function ProtectDialog({
     if (minutes === "invalid") return setError("Pick a time between 1 minute and 30 days.");
     setSaving(true);
     setError("");
-    const problem = await onSave(trimmed || undefined, minutes);
+    const result = await onSave(trimmed || undefined, minutes);
     setSaving(false);
-    if (problem) setError(problem);
+    if (result.error) setError(result.error);
+    else if (result.recoveryCode) setRecoveryCode(result.recoveryCode);
     else onClose();
   }
 
@@ -108,9 +216,39 @@ export function ProtectDialog({
       danger: true,
     });
     if (!ok) return;
-    const problem = await onRemove();
-    if (problem) setError(problem);
+    const result = await onRemove();
+    if (result.error) setError(result.error);
     else onClose();
+  }
+
+  if (recoveryCode) {
+    return (
+      <Modal title="Save your recovery code" size="sm" onClose={onClose}>
+        <RecoveryCodeView code={recoveryCode} onDone={onClose} />
+      </Modal>
+    );
+  }
+
+  if (locked && mine === false) {
+    return (
+      <Modal title="Password protection" size="sm" onClose={onClose}>
+        <div className="space-y-4 p-5 sm:p-6">
+          <p className="text-sm leading-6 text-ink">
+            This note is protected. Only the person who set the password can change it, change when it locks again, or remove it.
+          </p>
+          <p className="text-sm leading-6 text-ink-muted">
+            {relockMinutes ? `It locks again ${describeMinutes(relockMinutes)} after unlocking.` : "Once unlocked, it stays open until you close it."}
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full rounded-full bg-strong px-5 py-3 text-sm font-semibold text-on-strong transition hover:bg-strong/90"
+          >
+            OK
+          </button>
+        </div>
+      </Modal>
+    );
   }
 
   return (
@@ -125,28 +263,18 @@ export function ProtectDialog({
       >
         <label className="block text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
           {locked ? "New password" : "Password"}
-          <span className="mt-2 flex items-center rounded-2xl border border-line bg-surface focus-within:border-accent">
-            <input
-              data-autofocus
-              type={show ? "text" : "password"}
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setError("");
-              }}
-              maxLength={NOTE_LIMITS.passwordMax}
-              autoComplete="new-password"
-              placeholder={locked ? "Leave blank to keep the current password" : "Anyone with the link will need this"}
-              className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm normal-case tracking-normal text-ink outline-none placeholder:text-ink-muted/70"
-            />
-            <button
-              type="button"
-              onClick={() => setShow((value) => !value)}
-              className="mr-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium normal-case tracking-normal text-ink-muted transition hover:bg-paper hover:text-ink"
-            >
-              {show ? "Hide" : "Show"}
-            </button>
-          </span>
+          <PasswordInput
+            data-autofocus
+            className="mt-2"
+            value={password}
+            onChange={(value) => {
+              setPassword(value);
+              setError("");
+            }}
+            maxLength={NOTE_LIMITS.passwordMax}
+            autoComplete="new-password"
+            placeholder={locked ? "Leave blank to keep the current password" : "Anyone with the link will need this"}
+          />
         </label>
 
         <div>

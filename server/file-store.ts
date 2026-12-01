@@ -1,3 +1,4 @@
+import { ownerKey } from "./note-store";
 import { randomBytes } from "crypto";
 import { EventEmitter } from "events";
 import { createWriteStream, promises as fs } from "fs";
@@ -25,7 +26,19 @@ const FILES_DIR = path.join(process.cwd(), ".data", "files");
 const MANIFEST_DIR = path.join(process.cwd(), ".data", "notes");
 
 /** What the server keeps per file (noteId and uploaderId are never sent to viewers). */
-export type StoredFile = NoteFile & { noteId: string; uploaderId?: string };
+export type StoredFile = NoteFile & {
+  noteId: string;
+  uploaderId?: string;
+  /** Hash of the uploader's private key: only they can rename or delete the file. */
+  ownerKey?: string;
+};
+
+/** Older files (no owner recorded) can be changed by anyone in the note. */
+function assertOwner(file: StoredFile, secret: unknown) {
+  if (file.ownerKey && ownerKey(secret) !== file.ownerKey) {
+    throw new FileError("Only the person who uploaded this file can rename or delete it.", 403);
+  }
+}
 
 export const fileEvents = new EventEmitter();
 function emit(event: FileEvent) {
@@ -54,6 +67,7 @@ function toPublic(file: StoredFile): NoteFile {
     kind: file.kind,
     createdAt: file.createdAt,
     ...(file.uploadedBy ? { uploadedBy: file.uploadedBy } : {}),
+    ...(file.ownerKey && file.uploaderId ? { ownerId: file.uploaderId } : {}),
   };
 }
 
@@ -148,6 +162,8 @@ export async function saveUpload(input: {
   declaredSize: number;
   body: Readable;
   uploader?: { id: string; name: string } | null;
+  /** The uploader's private key (only its hash is kept), so only they can rename or delete it. */
+  secret?: unknown;
   /** Sent as a chat attachment (the chat message notifies people, not the upload). */
   viaChat?: boolean;
 }): Promise<NoteFile> {
@@ -198,6 +214,7 @@ export async function saveUpload(input: {
     kind: detectFileKind(name, mime),
     createdAt: new Date().toISOString(),
     ...(input.uploader ? { uploadedBy: input.uploader.name, uploaderId: input.uploader.id } : {}),
+    ...(input.uploader && ownerKey(input.secret) ? { ownerKey: ownerKey(input.secret)! } : {}),
   };
 
   return withLock(noteId, async () => {
@@ -224,10 +241,13 @@ export async function saveUpload(input: {
   });
 }
 
-export async function deleteFile(noteId: string, fileId: string) {
+/** Deletes a file. Only its uploader (by private key) may, unless `secret` is "admin" via force. */
+export async function deleteFile(noteId: string, fileId: string, auth: { secret?: unknown; force?: boolean } = {}) {
   return withLock(noteId, async () => {
     const files = await loadManifest(noteId);
-    if (!files.some((file) => file.id === fileId)) throw new FileError("File not found", 404);
+    const file = files.find((entry) => entry.id === fileId);
+    if (!file) throw new FileError("File not found", 404);
+    if (!auth.force) assertOwner(file, auth.secret);
     const next = files.filter((file) => file.id !== fileId);
     await saveManifest(noteId, next);
     await Promise.all([
@@ -238,11 +258,12 @@ export async function deleteFile(noteId: string, fileId: string) {
   });
 }
 
-export async function renameFile(noteId: string, fileId: string, newName: string) {
+export async function renameFile(noteId: string, fileId: string, newName: string, secret?: unknown) {
   return withLock(noteId, async () => {
     const files = await loadManifest(noteId);
     const index = files.findIndex((file) => file.id === fileId);
     if (index < 0) throw new FileError("File not found", 404);
+    assertOwner(files[index], secret);
     const name = cleanFileName(newName);
     const updated: StoredFile = { ...files[index], name, kind: detectFileKind(name, files[index].mime) };
     const next = files.slice();

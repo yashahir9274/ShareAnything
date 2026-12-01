@@ -36,6 +36,8 @@ export function uploadNoteFile(
     const me = getIdentity();
     xhr.setRequestHeader("X-User-Id", me.id);
     xhr.setRequestHeader("X-User-Name", encodeURIComponent(me.name));
+    // Proves later that you uploaded it (only you can rename or delete it). Only its hash is kept.
+    if (me.secret) xhr.setRequestHeader("X-User-Secret", me.secret);
     if (source) xhr.setRequestHeader("X-Upload-Source", source);
     xhr.upload.onprogress = (event) => onProgress?.(event.loaded);
     xhr.onload = () => {
@@ -197,7 +199,7 @@ export function useNoteFiles(
   const remove = useCallback(
     (fileId: string) =>
       new Promise<string | null>((resolve) => {
-        getSocket().emit("note:file-delete", { noteId, fileId }, (result: Ack) => {
+        getSocket().emit("note:file-delete", { noteId, fileId, secret: getIdentity().secret }, (result: Ack) => {
           resolve(result.ok ? null : result.error);
         });
       }),
@@ -207,7 +209,7 @@ export function useNoteFiles(
   const rename = useCallback(
     (fileId: string, name: string) =>
       new Promise<string | null>((resolve) => {
-        getSocket().emit("note:file-rename", { noteId, fileId, name }, (result: Ack) => {
+        getSocket().emit("note:file-rename", { noteId, fileId, name, secret: getIdentity().secret }, (result: Ack) => {
           resolve(result.ok ? null : result.error);
         });
       }),

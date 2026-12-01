@@ -21,6 +21,8 @@ export type NoteFile = {
   createdAt: string;
   /** Display name of whoever uploaded it, if they had set one. */
   uploadedBy?: string;
+  /** The uploader's id: only they can rename or delete it (checked on the server with their private key). */
+  ownerId?: string;
 };
 
 export type FilesUsage = {

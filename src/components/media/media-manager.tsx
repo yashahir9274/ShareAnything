@@ -11,6 +11,7 @@ import {
 } from "@/lib/files";
 import type { UploadItem } from "@/lib/use-note-files";
 import { useDialogs } from "@/components/dialogs";
+import { useIdentity } from "@/lib/identity";
 import { FileIcon, kindLabel } from "./file-icon";
 import { FilePreview, FileThumb } from "./file-preview";
 import { Modal } from "./modal";
@@ -215,6 +216,10 @@ export function MediaManager({
     if (event.dataTransfer.files.length) startUpload(event.dataTransfer.files);
   }
 
+  // Only whoever uploaded a file can rename or delete it (files from before this existed: anyone).
+  const me = useIdentity();
+  const canChange = (file: NoteFile) => !file.ownerId || file.ownerId === me?.id;
+
   async function remove(file: NoteFile) {
     const ok = await dialogs.confirm({
       title: "Delete file?",
@@ -268,8 +273,12 @@ export function MediaManager({
             {ICONS.insert}
           </IconButton>
         ) : null}
-        <IconButton label="Rename" onClick={() => void rename(file)}>{ICONS.rename}</IconButton>
-        <IconButton label="Delete" tone="danger" onClick={() => void remove(file)}>{ICONS.delete}</IconButton>
+        {canChange(file) ? (
+          <>
+            <IconButton label="Rename" onClick={() => void rename(file)}>{ICONS.rename}</IconButton>
+            <IconButton label="Delete" tone="danger" onClick={() => void remove(file)}>{ICONS.delete}</IconButton>
+          </>
+        ) : null}
       </>
     );
   }
@@ -467,7 +476,7 @@ export function MediaManager({
                     </p>
                   </div>
                   {/* One row along the bottom of the thumbnail, shown on hover (always on touch screens). */}
-                  <div className="hover-reveal absolute inset-x-0 top-0 flex aspect-[4/3] items-end justify-center gap-1 bg-gradient-to-t from-black/55 via-transparent to-transparent p-2">
+                  <div className="hover-reveal absolute inset-x-0 top-0 flex aspect-[4/3] flex-wrap content-end items-end justify-center gap-1 bg-gradient-to-t from-black/55 via-transparent to-transparent p-2">
                     {actionsFor(file, false, true)}
                   </div>
                 </div>
@@ -479,7 +488,7 @@ export function MediaManager({
             {visible.map((file) => (
               <li
                 key={file.id}
-                className="group flex cursor-pointer items-center gap-3 px-3 py-2.5 transition hover:bg-paper-elevated"
+                className="group flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 transition hover:bg-paper-elevated sm:flex-nowrap"
                 onClick={() => setPreviewId(file.id)}
               >
                 {isEmbeddableKind(file.kind) ? (
@@ -496,7 +505,8 @@ export function MediaManager({
                       {file.uploadedBy ? ` · by ${file.uploadedBy}` : ""}
                   </p>
                 </div>
-                <div className="hover-reveal flex shrink-0 gap-1">{actionsFor(file)}</div>
+                {/* Phones: the actions get their own row, so the name and details keep their width. */}
+                <div className="hover-reveal flex w-full shrink-0 justify-end gap-1 sm:w-auto">{actionsFor(file)}</div>
               </li>
             ))}
           </ul>

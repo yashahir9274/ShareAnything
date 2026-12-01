@@ -8,6 +8,7 @@ import {
   type LockedEvent,
   type JoinResult,
   type SetPasswordResult,
+  type RecoverResult,
   type UnlockResult,
   type UpdateResult,
   type YUpdatePayload,
@@ -19,6 +20,9 @@ import {
   applyNoteUpdate,
   openNote,
   setNotePassword,
+  PasswordOwnerError,
+  passwordOwnership,
+  recoverNote,
   unlockNote,
   noteLabel,
   validatePassword,
@@ -443,7 +447,7 @@ export function attachSocketServer(httpServer: HttpServer) {
 
     socket.on(
       "note:set-password",
-      async (input: { noteId?: unknown; password?: unknown; relockMinutes?: unknown }, ack: unknown) => {
+      async (input: { noteId?: unknown; password?: unknown; relockMinutes?: unknown; secret?: unknown }, ack: unknown) => {
         const reply = safeAck<SetPasswordResult>(ack);
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         const noteId = input.noteId;
@@ -459,7 +463,7 @@ export function attachSocketServer(httpServer: HttpServer) {
           return reply({ ok: false, error: "Choose a time between 1 minute and 30 days." });
         }
         try {
-          const result = await setNotePassword(noteId, password, relockMinutes);
+          const result = await setNotePassword(noteId, password, relockMinutes, { secret: input.secret });
           // A new password: others must unlock (and opt in to notifications) again.
           if (result.passwordChanged) {
             const me = presence.get(noteId)?.get(socket.id);
@@ -483,11 +487,57 @@ export function attachSocketServer(httpServer: HttpServer) {
             locked: !clearing,
             relockMinutes: clearing ? null : relockMinutes,
           } satisfies LockStateEvent);
-          reply({ ok: true, token: clearing ? "" : result.token });
+          reply({ ok: true, token: clearing ? "" : result.token, ...(result.recoveryCode ? { recoveryCode: result.recoveryCode } : {}) });
         } catch (error) {
+          if (error instanceof PasswordOwnerError) return reply({ ok: false, error: error.message, notOwner: true });
           if (error instanceof NoteInputError) return reply({ ok: false, error: error.message });
           console.error("note:set-password failed", error);
           reply({ ok: false, error: "Failed to update password" });
+        }
+      },
+    );
+
+    // Can this device change the password? (Only whoever set it.)
+    socket.on("note:password-owner", async (input: { noteId?: unknown; secret?: unknown }, ack: unknown) => {
+      const reply = safeAck<object>(ack);
+      if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      try {
+        reply({ ok: true, ...(await passwordOwnership(input.noteId, input.secret)) });
+      } catch {
+        reply({ ok: false, error: "Couldn’t check" });
+      }
+    });
+
+    // "Forgot password?": a new password with the recovery code, or from the device that set it.
+    socket.on(
+      "note:recover",
+      async (input: { noteId?: unknown; code?: unknown; secret?: unknown; password?: unknown; userId?: unknown }, ack: unknown) => {
+        const reply = safeAck<RecoverResult>(ack);
+        const noteId = input?.noteId;
+        const password = validatePassword(input?.password);
+        if (!isValidNoteId(noteId)) return reply({ ok: false, error: "Invalid note" });
+        if (!password) return reply({ ok: false, error: `Choose a new password (1–${NOTE_LIMITS.passwordMax} characters).` });
+        if (!allowUnlockAttempt(`${clientKey}:${noteId}`)) {
+          return reply({ ok: false, error: "Too many attempts. Try again in a few minutes." });
+        }
+        if (await isRemoved(noteId, input.userId)) return reply({ ok: false, error: "The site admin removed you from this note." });
+        try {
+          const result = await recoverNote(noteId, { code: input.code, secret: input.secret }, password);
+          if (!result) {
+            return reply({
+              ok: false,
+              error: input.code
+                ? "That recovery code doesn’t match."
+                : "This device didn’t set the password. Use the recovery code, or ask the site admin.",
+            });
+          }
+          await grantAccess(socket, noteId, result.issuedAt);
+          await clearSubscriptions(noteId, typeof input.userId === "string" ? input.userId : undefined);
+          for (const other of await othersInRoom(noteId, socket)) revoke(other, noteId, "password-set");
+          reply({ ok: true, token: result.token, note: result.note, recoveryCode: result.recoveryCode });
+        } catch (error) {
+          console.error("note:recover failed", error);
+          reply({ ok: false, error: "Couldn’t reset the password. Try again." });
         }
       },
     );
@@ -506,12 +556,12 @@ export function attachSocketServer(httpServer: HttpServer) {
 
     socket.on(
       "note:file-delete",
-      async (input: { noteId?: unknown; fileId?: unknown }, ack: unknown) => {
+      async (input: { noteId?: unknown; fileId?: unknown; secret?: unknown }, ack: unknown) => {
         const reply = safeAck<object>(ack);
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         if (!isValidFileId(input.fileId)) return reply({ ok: false, error: "File not found" });
         try {
-          await deleteFile(input.noteId, input.fileId);
+          await deleteFile(input.noteId, input.fileId, { secret: input.secret });
           reply({ ok: true });
         } catch (error) {
           if (!(error instanceof FileError)) console.error("note:file-delete failed", error);
@@ -522,7 +572,7 @@ export function attachSocketServer(httpServer: HttpServer) {
 
     socket.on(
       "note:file-rename",
-      async (input: { noteId?: unknown; fileId?: unknown; name?: unknown }, ack: unknown) => {
+      async (input: { noteId?: unknown; fileId?: unknown; name?: unknown; secret?: unknown }, ack: unknown) => {
         const reply = safeAck<object>(ack);
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         if (!isValidFileId(input.fileId) || typeof input.name !== "string" || !input.name.trim()) {
@@ -531,7 +581,7 @@ export function attachSocketServer(httpServer: HttpServer) {
         const blockedName = findBlocked(input.name);
         if (blockedName) return reply({ ok: false, error: blockedMessage(blockedName) });
         try {
-          const file = await renameFile(input.noteId, input.fileId, input.name);
+          const file = await renameFile(input.noteId, input.fileId, input.name, input.secret);
           reply({ ok: true, file });
         } catch (error) {
           if (!(error instanceof FileError)) console.error("note:file-rename failed", error);
@@ -648,6 +698,8 @@ export function attachSocketServer(httpServer: HttpServer) {
             "chat",
             message.gif && !message.text
               ? `${author.name} sent a GIF`
+              : fileCount === 1 && attachments[0].kind === "audio" && /^voice-\d+m\d+s-/.test(attachments[0].name)
+              ? `${author.name} sent a voice message`
               : fileCount
               ? `${author.name} sent ${fileCount === 1 ? "a file" : `${fileCount} files`}`
               : `${author.name} sent a message`,

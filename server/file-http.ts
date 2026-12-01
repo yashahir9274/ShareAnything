@@ -90,6 +90,7 @@ async function handleUpload(req: IncomingMessage, res: ServerResponse, noteId: s
     const file = await saveUpload({
       noteId,
       uploader,
+      secret: req.headers["x-user-secret"],
       viaChat: req.headers["x-upload-source"] === "chat",
       name,
       mime: String(req.headers["content-type"] ?? ""),

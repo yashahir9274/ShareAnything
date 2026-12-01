@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDialogs } from "@/components/dialogs";
 import {
+  allowNotificationsHint,
   disableNotifications,
   enableNotifications,
   runNotificationChecks,
@@ -61,6 +62,7 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState("");
   const [checking, setChecking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [checks, setChecks] = useState<NotifyCheck[] | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -83,22 +85,19 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
   if (state === "unsupported") return null;
 
   async function turnOn() {
-    if (state === "install") {
-      setOpen(true); // shows the Home Screen steps and the check
-      return;
-    }
-    const outcome = await enableNotifications();
+    setAsking(true);
+    setResult("");
+    const outcome = await enableNotifications().catch(() => "dismissed" as const);
+    setAsking(false);
     if (outcome === "on") {
-      notify("Notifications are on. Use the bell → “Send test notification” to check they arrive.");
-    } else if (outcome === "blocked") {
-      setOpen(true);
+      notify("Notifications are on");
+      setResult("Notifications are on. Send a test to check they arrive.");
     } else if (outcome === "dismissed") {
-      notify(
-        "The browser didn’t show the permission request (or it was closed). Look for a bell icon in the address bar, choose Allow, then click the bell again.",
-        "error",
-      );
+      setResult(`The browser didn’t ask (or the question was closed). ${allowNotificationsHint()}`);
+    } else if (outcome === "blocked") {
+      setResult(allowNotificationsHint());
     } else if (outcome === "insecure") {
-      notify("Notifications only work on a secure https:// address.", "error");
+      setResult("Notifications only work on a secure https:// address.");
     }
   }
 
@@ -136,11 +135,11 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
     <div ref={wrapRef} className="relative">
       <button
         type="button"
-        onClick={() => (on || blocked || install ? setOpen((value) => !value) : void turnOn())}
+        onClick={() => setOpen((value) => !value)}
         title={label}
         aria-label={label}
-        aria-haspopup={on || blocked || install ? "dialog" : undefined}
-        aria-expanded={on || blocked || install ? open : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className={`inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-medium transition ${
           on
             ? "border-teal/30 bg-teal-soft text-teal"
@@ -160,19 +159,31 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
           className="fixed inset-x-3 top-[4.5rem] z-30 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[20rem] rounded-2xl border border-line bg-surface p-3 text-left shadow-[0_18px_48px_rgba(11,20,32,0.2)] animate-fade-up"
         >
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span className={`h-2 w-2 rounded-full ${on ? "bg-teal" : install ? "bg-amber-500" : "bg-danger"}`} />
-            {on ? "Notifications are on for this device" : install ? "Add ShareAnything to your Home Screen" : "Notifications are blocked"}
+            <span className={`h-2 w-2 rounded-full ${on ? "bg-teal" : install ? "bg-amber-500" : blocked ? "bg-danger" : "bg-ink-muted"}`} />
+            {on ? "Notifications are on for this device" : install ? "Add ShareAnything to your Home Screen" : blocked ? "Notifications are blocked" : "Notifications are off"}
           </p>
           <p className="mt-1 text-xs leading-5 text-ink-muted">
             {on
               ? "You’ll hear about new messages, @mentions, replies and files in this note when you’re not looking at it — even with the tab closed."
               : install
                 ? "iPhone and iPad only allow notifications in the Home Screen app. Tap Share (the square with an arrow) → Add to Home Screen, open ShareAnything from that icon, then tap this bell."
+              : state === "off"
+                ? "Get told about new messages, @mentions, replies and files in this note when you’re not looking, even with the app closed."
               : state === "insecure"
                 ? "Notifications only work on a secure https:// address."
-                : "Click the icon left of the address bar → Notifications → Allow, then reload the page."}
+                : allowNotificationsHint()}
           </p>
 
+          {state === "off" ? (
+            <button
+              type="button"
+              onClick={() => void turnOn()}
+              disabled={asking}
+              className="mt-3 w-full rounded-full bg-accent px-3 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-60"
+            >
+              {asking ? "Waiting for your answer…" : "Turn on notifications"}
+            </button>
+          ) : null}
           {on ? (
             <button
               type="button"

@@ -5,6 +5,7 @@ import { FileIcon } from "@/components/media/file-icon";
 import { FileThumb } from "@/components/media/file-preview";
 import type { ChatAttachment } from "@/lib/chat";
 import { fileRawUrl, formatBytes, type NoteFile } from "@/lib/files";
+import { VoicePlayer, isVoiceMessage } from "./voice";
 
 /** Files attached to a chat message: image/video previews, cards for everything else. */
 export function MessageAttachments({
@@ -34,6 +35,9 @@ export function MessageAttachments({
               <span>· removed</span>
             </div>
           );
+        }
+        if (file.kind === "audio" && isVoiceMessage(file.name)) {
+          return <VoicePlayer key={file.id} file={file} mine={mine} />;
         }
         if (file.kind === "image" || file.kind === "video") {
           return (

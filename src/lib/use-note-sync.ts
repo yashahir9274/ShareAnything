@@ -8,12 +8,16 @@ import type {
   LockedEvent,
   NoteSnapshot,
   SetPasswordResult,
+  RecoverResult,
   UnlockResult,
   UpdateResult,
   YUpdatePayload,
 } from "@/lib/note-types";
 import { getSocket, isSocketConnected, subscribeToConnection } from "@/lib/socket";
 import { getIdentity } from "@/lib/identity";
+
+/** Result of setting or resetting a password: an error, or a new recovery code to show once. */
+export type PasswordChange = { error: string | null; recoveryCode?: string };
 
 export type Access = "loading" | "locked" | "open" | "unavailable" | "removed";
 export type SaveState = "saved" | "syncing" | "error";
@@ -266,25 +270,49 @@ export function useNoteSync(noteId: string) {
   const changePassword = useCallback(
     (password: string | null | undefined, relock: number | null = null) => {
       flush();
-      return new Promise<string | null>((resolve) => {
+      return new Promise<PasswordChange>((resolve) => {
         const payload = {
           noteId,
           relockMinutes: password === null ? null : relock,
+          // Proves this device set the password: only it may change or remove it.
+          secret: getIdentity().secret,
           ...(password === undefined ? {} : { password }),
         };
         getSocket().emit("note:set-password", payload, (result: SetPasswordResult) => {
-          if (!result.ok) return resolve(result.error);
+          if (!result.ok) return resolve({ error: result.error });
           writeToken(noteId, result.token || null);
           setLocked(password !== null);
           setRelockMinutes(password === null ? null : relock);
-          resolve(null);
+          resolve({ error: null, recoveryCode: result.recoveryCode });
         });
       });
     },
     [noteId, flush],
   );
 
-  return { doc, access, locked, relockMinutes, lockReason, connected, saveState, saveError, unlock, changePassword };
+  /** "Forgot password?": a new password with the recovery code (or, without one, from the device that set it). */
+  const recover = useCallback(
+    (code: string, password: string) =>
+      new Promise<PasswordChange>((resolve) => {
+        const me = getIdentity();
+        getSocket()
+          .timeout(15000)
+          .emit(
+            "note:recover",
+            { noteId, code: code.trim() || undefined, secret: me.secret, userId: me.id, password },
+            (error: unknown, result: RecoverResult) => {
+              if (error) return resolve({ error: "Couldn’t reach the server. Try again." });
+              if (!result.ok) return resolve({ error: result.error });
+              writeToken(noteId, result.token);
+              applySnapshot(result.note);
+              resolve({ error: null, recoveryCode: result.recoveryCode });
+            },
+          );
+      }),
+    [noteId, applySnapshot],
+  );
+
+  return { doc, access, locked, relockMinutes, lockReason, connected, saveState, saveError, unlock, changePassword, recover };
 }
 
 /** Current string value of a Y.Text, re-rendering on changes. */

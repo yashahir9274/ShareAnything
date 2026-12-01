@@ -75,6 +75,7 @@ input[type=search]::-webkit-search-cancel-button{filter:invert(.6)}
 .error{color:var(--danger);font-size:13.5px;min-height:1.3em}
 .pw{position:relative}
 .pw input{padding-right:48px}
+.pw input::-ms-reveal,.pw input::-ms-clear{display:none}
 .eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);padding:7px;border-radius:8px;display:grid;place-items:center;cursor:pointer}
 .eye:hover{color:var(--ink);background:var(--hover)}
 .eye[aria-pressed=true]{color:var(--live)}

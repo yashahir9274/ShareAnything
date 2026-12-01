@@ -19,6 +19,7 @@ import { CHAT_LIMITS, type AwayUser, type ChatMessage, type ChatUser } from "@/l
 import { PeoplePanel } from "./people-panel";
 import { fileRawUrl, formatBytes, type NoteFile } from "@/lib/files";
 import { MessageAttachments, PendingAttachments, type PendingAttachment } from "./chat-attachments";
+import { VOICE_MAX_SECONDS, canRecordVoice, clock, useVoiceRecorder } from "./voice";
 import { EmojiPicker } from "./emoji-picker";
 import { SafeViewToggle } from "./blurred-media";
 import { GifMessage } from "./gif-picker";
@@ -374,6 +375,38 @@ export function ChatPanel({
     [onAttach, pending.length],
   );
 
+  // ---- voice messages: record → upload to Files → send as an attachment ----
+  const voice = useVoiceRecorder({ onError: setError, onLimit: (file) => void sendVoice(file) });
+  const [voiceSending, setVoiceSending] = useState(false);
+  const [canVoice, setCanVoice] = useState(false);
+  useEffect(() => {
+    // Checked after mounting: the server render can't know.
+    const id = window.setTimeout(() => setCanVoice(canRecordVoice()), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  async function sendVoice(file: File | null) {
+    if (!file) {
+      setError("Nothing was recorded. Try again.");
+      return;
+    }
+    setVoiceSending(true);
+    setError("");
+    stickToBottom.current = true;
+    const [result] = await onAttach([file]);
+    if (!result || result instanceof Error) {
+      setVoiceSending(false);
+      setError(result instanceof Error ? result.message : "Couldn’t upload the voice message.");
+      return;
+    }
+    const problem = await onSend("", [result.id], [], replyTo?.id);
+    setVoiceSending(false);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setReplyTo(null);
+  }
   /** Sends a GIF straight away (as its own message, replying if a reply is in progress). */
   async function sendGif(gif: ChatGif) {
     setEmojiOpen(false);
@@ -987,6 +1020,53 @@ export function ChatPanel({
                 event.target.value = "";
               }}
             />
+            {voice.state !== "idle" || voiceSending ? (
+              <div className="flex items-center gap-2 rounded-[24px] border border-danger/30 bg-surface p-1.5" role="group" aria-label="Recording a voice message">
+                <button
+                  type="button"
+                  onClick={voice.cancel}
+                  disabled={voiceSending}
+                  aria-label="Cancel voice message"
+                  title="Cancel"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                  </svg>
+                </button>
+                <span className="flex min-w-0 flex-1 items-center gap-2 px-1 text-sm text-ink" aria-live="polite">
+                  {voiceSending ? (
+                    <>
+                      <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden />
+                      Sending voice message…
+                    </>
+                  ) : (
+                    <>
+                      <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden>
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger opacity-60 motion-reduce:hidden" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-danger" />
+                      </span>
+                      <span className="tabular-nums">{voice.state === "starting" ? "Starting…" : clock(voice.seconds)}</span>
+                      <span className="truncate text-ink-muted">
+                        {voice.seconds > VOICE_MAX_SECONDS - 30 ? `stops at ${clock(VOICE_MAX_SECONDS)}` : "Recording"}
+                      </span>
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void voice.stop().then(sendVoice)}
+                  disabled={voice.state !== "recording" || voiceSending}
+                  aria-label="Send voice message"
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-semibold text-white transition hover:brightness-105 active:scale-95 disabled:opacity-50"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z" />
+                  </svg>
+                  Send
+                </button>
+              </div>
+            ) : (
             <div className="flex items-end gap-1 rounded-[24px] border border-line bg-surface p-1.5 transition focus-within:border-ink/25">
             <div className="flex shrink-0 items-center">
               <button
@@ -1052,6 +1132,20 @@ export function ChatPanel({
               name="shareanything-chat-message"
               className="max-h-36 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] leading-6 text-ink outline-none [field-sizing:content] placeholder:text-ink-muted/70"
             />
+            {canVoice && !editing && !draft.trim() && !pending.length ? (
+              <button
+                type="button"
+                onClick={() => void voice.start()}
+                aria-label="Record a voice message"
+                title="Record a voice message"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition hover:brightness-105 active:scale-95"
+              >
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
+              </button>
+            ) : (
             <button
               type="submit"
               disabled={editing ? sending : (!draft.trim() && !readyIds.length) || sending || uploading}
@@ -1068,7 +1162,9 @@ export function ChatPanel({
                 </svg>
               )}
             </button>
+            )}
             </div>
+            )}
           </form>
         )}
         {error ? <p className="mt-1.5 px-1 text-xs text-danger">{error}</p> : null}

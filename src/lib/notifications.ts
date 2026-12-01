@@ -21,6 +21,18 @@ function supported() {
   return typeof window !== "undefined" && "Notification" in window;
 }
 
+/** Where to allow notifications by hand, for this browser (when no permission prompt appears). */
+export function allowNotificationsHint(): string {
+  const ua = navigator.userAgent;
+  const installed = isInstalledApp();
+  if (/SamsungBrowser/i.test(ua)) return "Samsung Internet: tap ☰ → Settings → Sites and downloads → Notifications, and allow this site. Then tap the bell again.";
+  if (/MiuiBrowser|XiaoMi/i.test(ua)) return "Mi Browser: tap ⋮ → Settings → Notifications and allow this site, and allow notifications for the browser in phone Settings → Apps.";
+  if (/Android/i.test(ua) && installed) return "Long-press the ShareAnything icon → App info → Notifications → Allow. Then open the app and tap the bell again.";
+  if (/Android/i.test(ua)) return "Tap the icon left of the address bar → Permissions (or Site settings) → Notifications → Allow. Also check phone Settings → Apps → your browser → Notifications.";
+  if (isIos()) return "iPhone: open ShareAnything from the Home Screen icon (not Safari), then tap the bell. If it’s still off: Settings → Notifications → ShareAnything.";
+  return "Click the icon left of the address bar → Notifications → Allow, then reload the page.";
+}
+
 /** iPhone/iPad (iPadOS reports itself as a Mac with touch). */
 function isIos() {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -132,8 +144,21 @@ async function show(options: ShowOptions) {
 export async function enableNotifications(): Promise<EnableResult> {
   const state = getNotifyState();
   if (state === "unsupported" || state === "install" || state === "insecure") return state;
-  const permission =
-    Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+  let permission: NotificationPermission = Notification.permission;
+  if (permission === "default") {
+    // Some browsers (Samsung Internet, Mi Browser, some installed apps) never answer or show
+    // nothing: give up after a while so the button can explain what to do instead.
+    const asked = new Promise<NotificationPermission>((resolve) => {
+      try {
+        const maybe = Notification.requestPermission(resolve);
+        if (maybe && typeof maybe.then === "function") void maybe.then(resolve, () => resolve("default"));
+      } catch {
+        resolve("default");
+      }
+    });
+    permission = await Promise.race([asked, new Promise<NotificationPermission>((resolve) => setTimeout(() => resolve("default"), 20000))]);
+    permission = Notification.permission === "default" ? permission : Notification.permission;
+  }
   if (permission === "default") return "dismissed";
   setWanted(permission === "granted");
   const result = getNotifyState();

@@ -15,7 +15,8 @@ import { useNoteChat } from "@/lib/use-note-chat";
 import { CheckIcon, LinkIcon, LockIcon, PlusIcon, TypeIcon } from "@/components/icons";
 import { MediaManager } from "@/components/media/media-manager";
 import { NoteShell } from "@/components/note-shell";
-import { ProtectDialog, describeMinutes } from "@/components/protect-dialog";
+import { PasswordInput, ProtectDialog, RecoveryCodeView, describeMinutes } from "@/components/protect-dialog";
+import { Modal } from "@/components/media/modal";
 import { ThemeMenu } from "@/components/theme-menu";
 import { NotificationMenu } from "@/components/chat/notification-menu";
 import { InstallAppButton } from "@/components/install-app";
@@ -77,7 +78,7 @@ type NotepadProps = {
 export function Notepad({ noteId }: NotepadProps) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const { doc, access, locked, relockMinutes, lockReason, connected, saveState, saveError, unlock, changePassword } =
+  const { doc, access, locked, relockMinutes, lockReason, connected, saveState, saveError, unlock, changePassword, recover } =
     useNoteSync(noteId);
 
   const titleText = doc.getText(TITLE_FIELD);
@@ -89,6 +90,13 @@ export function Notepad({ noteId }: NotepadProps) {
   const [copied, setCopied] = useState(false);
   const [lockOpen, setLockOpen] = useState(false);
   const [unlockDraft, setUnlockDraft] = useState("");
+  // "Forgot password?" on the lock screen.
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [recoveryDraft, setRecoveryDraft] = useState("");
+  const [newPasswordDraft, setNewPasswordDraft] = useState("");
+  const [recovering, setRecovering] = useState(false);
+  const [recoverError, setRecoverError] = useState("");
+  const [newRecoveryCode, setNewRecoveryCode] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [lockError, setLockError] = useState("");
   const [view, setViewState] = useState<View>(viewFromHash);
@@ -207,6 +215,8 @@ export function Notepad({ noteId }: NotepadProps) {
             ? `${message.author.name} replied to you`
             : message.gif && !message.text
               ? `${message.author.name} sent a GIF`
+              : fileCount === 1 && /^voice-\d+m\d+s-/.test(message.attachments![0].name)
+              ? `${message.author.name} sent a voice message`
               : fileCount
           ? `${message.author.name} sent ${fileCount === 1 ? "a file" : `${fileCount} files`}`
           : `${message.author.name} sent a message`,
@@ -318,6 +328,21 @@ export function Notepad({ noteId }: NotepadProps) {
   }
 
 
+  async function attemptRecover() {
+    const password = newPasswordDraft.trim();
+    if (!password) return setRecoverError("Choose a new password.");
+    if (recovering) return;
+    setRecovering(true);
+    const result = await recover(recoveryDraft, password);
+    setRecovering(false);
+    if (result.error) return setRecoverError(result.error);
+    setRecoverError("");
+    setRecoveryDraft("");
+    setNewPasswordDraft("");
+    setForgotOpen(false);
+    if (result.recoveryCode) setNewRecoveryCode(result.recoveryCode);
+  }
+
   async function attemptUnlock() {
     const password = unlockDraft.trim();
     if (!password || unlocking) return;
@@ -382,30 +407,107 @@ export function Notepad({ noteId }: NotepadProps) {
                 ? "Someone just set a new password. Enter it to keep going."
                 : "Enter the password to read or keep writing."}
           </p>
-          <label className="mt-6 block text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
-            Password
-            <input
-              type="password"
-              value={unlockDraft}
-              onChange={(event) => setUnlockDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void attemptUnlock();
+          {forgotOpen ? (
+            <form
+              className="mt-6 space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void attemptRecover();
               }}
-              className="mt-2 w-full rounded-2xl border border-line bg-surface px-4 py-3 text-base text-ink outline-none transition focus:border-accent"
-              autoFocus
-            />
-          </label>
-          {lockError ? (
-            <p className="mt-2 text-sm text-danger">{lockError}</p>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => void attemptUnlock()}
-            disabled={unlocking}
-            className="mt-5 w-full rounded-full bg-strong px-5 py-3 text-sm font-semibold text-on-strong transition hover:bg-strong/90"
-          >
-            {unlocking ? "Checking…" : "Unlock note"}
-          </button>
+            >
+              <p className="text-sm font-semibold text-ink">Reset the password</p>
+              <p className="text-sm leading-6 text-ink-muted">
+                Enter the recovery code you got when the password was set. On the device that set the password, you can leave it empty.
+              </p>
+              <label className="block text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+                Recovery code
+                <input
+                  value={recoveryDraft}
+                  onChange={(event) => {
+                    setRecoveryDraft(event.target.value);
+                    setRecoverError("");
+                  }}
+                  placeholder="XXXX-XXXX-XXXX"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="mt-2 w-full rounded-2xl border border-line bg-surface px-4 py-3 font-mono text-base normal-case tracking-[0.08em] text-ink outline-none transition focus:border-accent"
+                />
+              </label>
+              <label className="block text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+                New password
+                <PasswordInput
+                  className="mt-2"
+                  value={newPasswordDraft}
+                  onChange={(value) => {
+                    setNewPasswordDraft(value);
+                    setRecoverError("");
+                  }}
+                  maxLength={NOTE_LIMITS.passwordMax}
+                  autoComplete="new-password"
+                />
+              </label>
+              {recoverError ? <p className="text-sm text-danger">{recoverError}</p> : null}
+              <button
+                type="submit"
+                disabled={recovering}
+                className="w-full rounded-full bg-strong px-5 py-3 text-sm font-semibold text-on-strong transition hover:bg-strong/90 disabled:opacity-60"
+              >
+                {recovering ? "Resetting…" : "Reset password"}
+              </button>
+              <p className="text-xs leading-5 text-ink-muted">
+                No code and not the device that set it? Only the site admin can remove the password then.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen(false);
+                  setRecoverError("");
+                }}
+                className="block w-full text-center text-sm text-ink-muted transition hover:text-ink"
+              >
+                Back to unlock
+              </button>
+            </form>
+          ) : (
+            <>
+              <label className="mt-6 block text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+                Password
+                <PasswordInput
+                  className="mt-2"
+                  value={unlockDraft}
+                  onChange={setUnlockDraft}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void attemptUnlock();
+                  }}
+                  autoComplete="current-password"
+                  autoFocus
+                />
+              </label>
+              {lockError ? (
+                <p className="mt-2 text-sm text-danger">{lockError}</p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void attemptUnlock()}
+                disabled={unlocking}
+                className="mt-5 w-full rounded-full bg-strong px-5 py-3 text-sm font-semibold text-on-strong transition hover:bg-strong/90"
+              >
+                {unlocking ? "Checking…" : "Unlock note"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen(true);
+                  setLockError("");
+                }}
+                className="mt-3 block w-full text-center text-sm font-medium text-accent transition hover:underline"
+              >
+                Forgot password?
+              </button>
+            </>
+          )}
           <NewNoteLink
             className="mt-4 block text-center text-sm text-ink-muted transition hover:text-ink"
           >
@@ -478,8 +580,14 @@ export function Notepad({ noteId }: NotepadProps) {
       </header>
 
       <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-3 pb-3 sm:px-8 sm:pb-4">
+        {newRecoveryCode ? (
+          <Modal title="Password reset: save your new recovery code" size="sm" onClose={() => setNewRecoveryCode(null)}>
+            <RecoveryCodeView code={newRecoveryCode} onDone={() => setNewRecoveryCode(null)} />
+          </Modal>
+        ) : null}
         {lockOpen ? (
           <ProtectDialog
+            noteId={noteId}
             locked={locked}
             relockMinutes={relockMinutes}
             onSave={(password, relock) => changePassword(password, relock)}

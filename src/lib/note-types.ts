@@ -56,5 +56,9 @@ export type UnlockResult = AckResult<{ token: string; note: NoteSnapshot }>;
 
 export type LockStateEvent = { noteId: string; locked: boolean; relockMinutes: number | null };
 export type LockedEvent = { noteId: string; reason?: "password-set" | "expired" };
-export type SetPasswordResult = AckResult<{ token: string }>;
+export type SetPasswordResult =
+  | { ok: true; token: string; recoveryCode?: string }
+  | { ok: false; error: string; notOwner?: boolean };
+/** "Forgot password?": a new password set with the recovery code (or from the owner's device). */
+export type RecoverResult = AckResult<{ token: string; note: NoteSnapshot; recoveryCode: string }>;
 export type UpdateResult = AckResult;

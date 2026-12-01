@@ -41,21 +41,18 @@ export function lastSeenLabel(iso: string, nowMs: number) {
   return new Date(then).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-function BellIcon({ off }: { off: boolean }) {
+function BellIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
       <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9" />
       <path d="M10 20a2 2 0 0 0 4 0" />
-      {off ? <path d="M4 4l16 16" /> : null}
     </svg>
   );
 }
 
 /**
- * "2 online · 2 away" in the Chat header. Opens a list of who's here now, and who was here
- * recently with when they were last seen and whether they still get notifications —
- * phones close the live connection when the app is in the background, so people go "away"
- * the moment they switch apps, but push still reaches them.
+ * "4 here" in the Chat header. Opens one simple list: who's here now, and who was here
+ * recently, each with a single plain status line ("Left 5 min ago · gets notifications").
  */
 export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: AwayUser[]; meId?: string }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +75,7 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
     };
   }, [open]);
 
-  // You first, then everyone else online.
+  // You first, then everyone else here.
   const here = [...online].sort((a, b) => Number(b.id === meId) - Number(a.id === meId));
 
   return (
@@ -88,14 +85,11 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Who's here"
+        title="Who’s in this note"
         className="inline-flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-xs text-ink-muted transition hover:bg-surface"
       >
         <AvatarStack users={online} max={3} />
-        <span className="truncate">
-          <span className="text-teal">{online.length} online</span>
-          {away.length ? <span> · {away.length} away</span> : null}
-        </span>
+        <span className="truncate text-teal">{online.length} here</span>
         <svg viewBox="0 0 24 24" className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -107,21 +101,26 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
           aria-label="People in this note"
           className="absolute left-0 top-full z-30 mt-2 max-h-[60dvh] w-[min(18rem,calc(100vw-2.5rem))] overflow-y-auto rounded-2xl border border-line bg-surface p-2 shadow-[0_18px_48px_rgba(11,20,32,0.2)] animate-fade-up"
         >
-          <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Online now</p>
+          <p className="px-2 pb-1 pt-1 text-xs font-semibold text-ink-muted">Here now</p>
           {here.map((user) => (
             <div key={user.id} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
               <Avatar user={user} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">
-                {user.name}
-                {user.id === meId ? <span className="ml-1 text-ink-muted">(you)</span> : null}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-ink">
+                  {user.name}
+                  {user.id === meId ? <span className="ml-1 text-ink-muted">(you)</span> : null}
+                </span>
+                <span className="flex items-center gap-1.5 text-[11px] text-teal">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden />
+                  Here now
+                </span>
               </span>
-              <span className="h-2 w-2 shrink-0 rounded-full bg-teal" aria-label="online" />
             </div>
           ))}
 
           {away.length ? (
             <>
-              <p className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Away</p>
+              <p className="px-2 pb-1 pt-3 text-xs font-semibold text-ink-muted">Recently here</p>
               {away.map(({ user, lastSeen, notified }) => (
                 <div key={user.id} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
                   <span className="opacity-60">
@@ -130,25 +129,21 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm text-ink">
                       {user.name}
-                      {user.id === meId ? <span className="ml-1 text-ink-muted">(you, another device)</span> : null}
+                      {user.id === meId ? <span className="ml-1 text-ink-muted">(you, on another device)</span> : null}
                     </span>
-                    <span className="block text-[11px] text-ink-muted">Last seen {lastSeenLabel(lastSeen, nowMs)}</span>
-                  </span>
-                  <span
-                    className={`flex shrink-0 items-center gap-1 text-[11px] ${notified ? "text-teal" : "text-ink-muted"}`}
-                    title={notified ? "Gets a notification for new messages" : "Notifications are off for them"}
-                  >
-                    <BellIcon off={!notified} />
-                    {notified ? "Notified" : "Off"}
+                    <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-ink-muted">
+                      <span>Left {lastSeenLabel(lastSeen, nowMs)}</span>
+                      {notified ? (
+                        <span className="inline-flex items-center gap-1 text-teal" title="They’ll get a notification when someone writes here">
+                          · <BellIcon /> gets notifications
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
                 </div>
               ))}
             </>
           ) : null}
-
-          <p className="px-2 pb-1 pt-2 text-[11px] leading-4 text-ink-muted">
-            Phones go away as soon as the app is in the background. People with notifications on still hear about new messages.
-          </p>
         </div>
       ) : null}
     </div>

@@ -759,3 +759,9 @@ body {
   border-radius: 999px;
   background: color-mix(in oklab, var(--ink) 25%, transparent) padding-box;
 }
+
+/* Password fields have our own show/hide (eye) button; hide Edge's built-in one so there's only one. */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

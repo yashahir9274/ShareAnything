@@ -33,6 +33,7 @@ import {
   removeUserSubscriptions,
   sendPush,
   subscribedUserIds,
+  subscriptionStatus,
 } from "./push";
 import { markSeen, seenPeople } from "./seen-store";
 import { addRemoved, isRemoved, removedIds } from "./removed-store";
@@ -794,6 +795,21 @@ export function attachSocketServer(httpServer: HttpServer) {
           new Set([userId]),
         );
       }, 3000);
+    });
+
+    // "Check notifications": does the server have this device, and how did its last push go?
+    socket.on("push:status", async (input: { noteId?: unknown; userId?: unknown; endpoint?: unknown }, ack: unknown) => {
+      const reply = safeAck<object>(ack);
+      if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      const { userId, endpoint } = input;
+      if (typeof userId !== "string" || typeof endpoint !== "string" || endpoint.length > 1024) {
+        return reply({ ok: false, error: "Invalid request" });
+      }
+      try {
+        reply({ ok: true, ...(await subscriptionStatus(input.noteId, userId, endpoint)) });
+      } catch {
+        reply({ ok: false, error: "Couldn’t check" });
+      }
     });
 
     socket.on("note:push-unsubscribe", async (input: { noteId?: unknown; endpoint?: unknown }, ack: unknown) => {

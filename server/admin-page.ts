@@ -187,6 +187,8 @@ main{min-width:0;min-height:0;display:grid}
 .person .psub{grid-column:2;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
 .person .btn{grid-column:3;grid-row:1/span 2;height:32px;padding:0 11px}
 .person.gone .pname{color:var(--muted)}
+.person.device{grid-template-columns:28px 1fr}
+.tag.bad{color:var(--danger)}
 
 /* blocked words */
 .words{overflow:auto;padding:30px 36px 48px}
@@ -706,6 +708,29 @@ dialog[open]{animation:pop .18s var(--ease)}
           el("button", { class: "btn", "aria-label": "Allow " + user.name + " back", onclick: () =>
             run(() => api(path + "/people/" + encodeURIComponent(user.id) + "/removed", { method: "DELETE" }), () => { toast(user.name + " can open the note again"); refresh(); }),
           }, icon("usercheck"), "Allow again")))));
+      }
+      const devices = people.devices || [];
+      if (devices.length) {
+        const names = new Map();
+        for (const p of people.here) names.set(p.user.id, p.user);
+        for (const p of people.away) names.set(p.user.id, p.user);
+        for (const p of people.removed) names.set(p.user.id, p.user);
+        const deliveryText = (last) => {
+          if (!last) return el("span", { text: "Nothing sent yet" });
+          if (last.ok) return el("span", { class: "tag live" }, icon("check"), "Delivered " + ago(last.at));
+          const reason = (/"reason"\\s*:\\s*"([^"]+)"/.exec(last.error || "") || [])[1] || last.error || "";
+          return el("span", { class: "tag bad", title: last.error || "" }, icon("x"), "Failed " + ago(last.at) + (last.status ? " (" + last.status + (reason ? " " + reason : "") + ")" : reason ? " (" + reason + ")" : ""));
+        };
+        sections.append(group("Notification devices", devices
+          .slice()
+          .sort((a, b) => ((b.last && b.last.at) || b.createdAt).localeCompare((a.last && a.last.at) || a.createdAt))
+          .map((device) => {
+            const user = names.get(device.userId) || { name: "Someone", color: "" };
+            return el("div", { class: "person device" },
+              avatarFor(user), el("span", { class: "pname", text: user.name + " on " + (device.service === "Apple" ? "iPhone, iPad or Mac" : device.service === "Google" ? "Chrome or Android" : device.service === "Mozilla" ? "Firefox" : device.service === "Microsoft" ? "Edge" : device.service) }),
+              el("span", { class: "psub" }, el("span", { text: device.service + " push, added " + ago(device.createdAt) }), deliveryText(device.last)),
+            );
+          })));
       }
       if (!sections.children.length) body.append(el("p", { class: "note-line", text: "Nobody has opened this note in the last 30 days." }));
       else body.append(sections);

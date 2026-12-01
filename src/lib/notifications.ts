@@ -333,3 +333,146 @@ export function prepareNotifications() {
     listenForClicks();
   }
 }
+
+// ---- "Check notifications": every step from this device to the server, in plain words ----
+
+export type CheckStatus = "ok" | "bad" | "warn" | "skip";
+export type NotifyCheck = { label: string; status: CheckStatus; detail: string };
+export type ServerPushStatus = {
+  ok: boolean;
+  saved?: boolean;
+  savedForYou?: boolean;
+  service?: string;
+  yourDevices?: number;
+  last?: { at: number; ok: boolean; status?: number; error?: string } | null;
+  error?: string;
+};
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+}
+
+function agoText(at: number) {
+  const minutes = Math.round((Date.now() - at) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+}
+
+/** Why a push service refused a message, in words people can act on. */
+function explainFailure(service: string, status?: number, error?: string) {
+  const reason = /"reason"\s*:\s*"([^"]+)"/.exec(error ?? "")?.[1] ?? error ?? "";
+  if (status === 404 || status === 410) return `${service} says this device’s subscription expired. Turn notifications off and on again.`;
+  if (status === 403 || /BadJwtToken|InvalidJwt|Forbidden/i.test(reason)) return `${service} refused the server’s signature (${reason || status}). This is a server problem: tell the site owner.`;
+  if (status === 429) return `${service} is limiting how fast notifications are sent. Wait a few minutes.`;
+  if (status === 413) return `${service} said the message was too large. Tell the site owner.`;
+  return `${service} refused the last notification${status ? ` (${status})` : ""}${reason ? `: ${reason}` : ""}.`;
+}
+
+/**
+ * Runs every check on this device, then asks the server about this device's subscription.
+ * Never changes anything: safe to run any time.
+ */
+export async function runNotificationChecks(
+  askServer: (endpoint: string) => Promise<ServerPushStatus>,
+): Promise<NotifyCheck[]> {
+  const checks: NotifyCheck[] = [];
+  const add = (label: string, status: CheckStatus, detail: string) => checks.push({ label, status, detail });
+  const ios = isIos();
+  const installed = isInstalledApp();
+
+  if (ios) {
+    add(
+      "Opened from the Home Screen",
+      installed ? "ok" : "bad",
+      installed
+        ? "This is the Home Screen app, which iPhone needs for notifications."
+        : "iPhone only allows notifications in the Home Screen app. In Safari tap Share → Add to Home Screen, then open ShareAnything from that icon.",
+    );
+    if (!installed) return checks;
+  } else {
+    add("Browser", "ok", installed ? "Installed app" : "Browser tab");
+  }
+
+  if (!supported()) {
+    add("Notifications supported", "bad", ios ? "Update to iOS 16.4 or newer." : "This browser can’t show notifications.");
+    return checks;
+  }
+  if (!window.isSecureContext) {
+    add("Secure address", "bad", "Notifications only work on https://.");
+    return checks;
+  }
+
+  const permission = Notification.permission;
+  add(
+    "Permission",
+    permission === "granted" ? "ok" : "bad",
+    permission === "granted"
+      ? "Allowed."
+      : permission === "denied"
+        ? ios
+          ? "Blocked. Open iPhone Settings → Notifications → ShareAnything and allow notifications."
+          : "Blocked. Allow notifications for this site in the browser’s site settings, then reload."
+        : "Not asked yet. Tap the bell to allow notifications.",
+  );
+  const wanted = getNotifyState() === "on";
+  add("Turned on in ShareAnything", wanted ? "ok" : "bad", wanted ? "On for this device." : "Tap the bell to turn them on.");
+
+  const reg = await withTimeout(getRegistration(), 8000);
+  add(
+    "Background helper (service worker)",
+    reg?.active ? "ok" : "bad",
+    reg?.active ? "Running." : "Didn’t start. Close the app fully, open it again and re-run this check.",
+  );
+  if (!reg?.active) return checks;
+
+  if (!("PushManager" in window) || !reg.pushManager) {
+    add("Push supported", "bad", "This browser can only notify while the page is open.");
+    return checks;
+  }
+
+  const subscription = await withTimeout(reg.pushManager.getSubscription(), 8000).catch(() => null);
+  if (!subscription) {
+    add(
+      "Push subscription",
+      "bad",
+      permission === "granted" && wanted
+        ? "This device has none yet. Keep this note open for a few seconds and run the check again. If it stays missing, turn notifications off and on."
+        : "None, because notifications aren’t allowed and on yet.",
+    );
+    return checks;
+  }
+
+  const server = await withTimeout(askServer(subscription.endpoint), 10000).catch(() => null);
+  const service = server?.service ?? "the push service";
+  add("Push subscription", "ok", `Created with ${service}.`);
+  if (!server || !server.ok) {
+    add("Saved on the server", "warn", server?.error ?? "Couldn’t reach the server. Check your connection and try again.");
+    return checks;
+  }
+  add(
+    "Saved on the server",
+    server.saved ? "ok" : "bad",
+    server.saved
+      ? "The server will send this device notifications for this note."
+      : "The server doesn’t have this device for this note. Keep the note open a few seconds and check again, or turn notifications off and on.",
+  );
+  if (server.saved && !server.savedForYou) {
+    add("Your name on this device", "warn", "It’s saved under another person on this device. Notifications for your own messages and mentions may differ.");
+  }
+
+  const last = server.last;
+  if (!last) {
+    add("Last delivery", "skip", "Nothing sent to this device yet. Use “Send test notification”, then run the check again.");
+  } else if (last.ok) {
+    add(
+      "Last delivery",
+      "ok",
+      `${service} accepted the last notification ${agoText(last.at)}. If you didn’t see it, the phone hid it: check ${ios ? "Settings → Notifications → ShareAnything, and Focus" : "the system notification settings and Do Not Disturb"}.`,
+    );
+  } else {
+    add("Last delivery", "bad", explainFailure(service, last.status, last.error));
+  }
+  return checks;
+}

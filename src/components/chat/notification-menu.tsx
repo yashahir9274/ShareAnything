@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDialogs } from "@/components/dialogs";
-import { disableNotifications, enableNotifications, sendTestNotification, useNotifyState } from "@/lib/notifications";
+import {
+  disableNotifications,
+  enableNotifications,
+  runNotificationChecks,
+  sendTestNotification,
+  useNotifyState,
+  type NotifyCheck,
+  type ServerPushStatus,
+} from "@/lib/notifications";
 import { getSocket } from "@/lib/socket";
 
 function BellIcon({ off }: { off: boolean }) {
@@ -14,6 +22,24 @@ function BellIcon({ off }: { off: boolean }) {
     </svg>
   );
 }
+
+function CheckMark({ status }: { status: NotifyCheck["status"] }) {
+  const styles = {
+    ok: "bg-teal-soft text-teal",
+    bad: "bg-danger/10 text-danger",
+    warn: "bg-amber-500/15 text-amber-600",
+    skip: "bg-ink/5 text-ink-muted",
+  }[status];
+  return (
+    <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full ${styles}`} aria-hidden>
+      <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+        {status === "ok" ? <path d="M5 12l5 5 9-10" /> : status === "bad" ? <path d="M6 6l12 12M18 6L6 18" /> : status === "warn" ? <path d="M12 6v7M12 18h.01" /> : <path d="M6 12h12" />}
+      </svg>
+    </span>
+  );
+}
+
+const STATUS_WORD: Record<NotifyCheck["status"], string> = { ok: "Passed", bad: "Problem", warn: "Check", skip: "Not yet" };
 
 const TIPS = [
   "Windows: turn off Do not disturb / Focus (Settings → System → Notifications) and allow your browser there.",
@@ -34,6 +60,8 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
   const [open, setOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [checks, setChecks] = useState<NotifyCheck[] | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,9 +84,7 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
 
   async function turnOn() {
     if (state === "install") {
-      notify(
-        "On iPhone and iPad, notifications only work from the Home Screen app: tap Share (the square with an arrow) → Add to Home Screen, open ShareAnything from there, then tap this bell.",
-      );
+      setOpen(true); // shows the Home Screen steps and the check
       return;
     }
     const outcome = await enableNotifications();
@@ -89,7 +115,20 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
     setResult(outcome.message);
   }
 
+  async function check() {
+    setChecking(true);
+    setChecks(null);
+    const found = await runNotificationChecks((endpoint) =>
+      userId
+        ? (getSocket().timeout(8000).emitWithAck("push:status", { noteId, userId, endpoint }) as Promise<ServerPushStatus>)
+        : Promise.resolve({ ok: false, error: "Set your name in Chat first." }),
+    ).catch(() => [{ label: "Check", status: "bad" as const, detail: "The check couldn’t run. Reload and try again." }]);
+    setChecks(found);
+    setChecking(false);
+  }
+
   const on = state === "on";
+  const install = state === "install";
   const blocked = state === "blocked" || state === "insecure";
   const label = on ? "Notifications on" : blocked ? "Notifications blocked" : "Turn on notifications";
 
@@ -97,11 +136,11 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
     <div ref={wrapRef} className="relative">
       <button
         type="button"
-        onClick={() => (on || blocked ? setOpen((value) => !value) : void turnOn())}
+        onClick={() => (on || blocked || install ? setOpen((value) => !value) : void turnOn())}
         title={label}
         aria-label={label}
-        aria-haspopup={on || blocked ? "dialog" : undefined}
-        aria-expanded={on || blocked ? open : undefined}
+        aria-haspopup={on || blocked || install ? "dialog" : undefined}
+        aria-expanded={on || blocked || install ? open : undefined}
         className={`inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-medium transition ${
           on
             ? "border-teal/30 bg-teal-soft text-teal"
@@ -121,12 +160,14 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
           className="fixed inset-x-3 top-[4.5rem] z-30 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[20rem] rounded-2xl border border-line bg-surface p-3 text-left shadow-[0_18px_48px_rgba(11,20,32,0.2)] animate-fade-up"
         >
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span className={`h-2 w-2 rounded-full ${on ? "bg-teal" : "bg-danger"}`} />
-            {on ? "Notifications are on for this device" : "Notifications are blocked"}
+            <span className={`h-2 w-2 rounded-full ${on ? "bg-teal" : install ? "bg-amber-500" : "bg-danger"}`} />
+            {on ? "Notifications are on for this device" : install ? "Add ShareAnything to your Home Screen" : "Notifications are blocked"}
           </p>
           <p className="mt-1 text-xs leading-5 text-ink-muted">
             {on
               ? "You’ll hear about new messages, @mentions, replies and files in this note when you’re not looking at it — even with the tab closed."
+              : install
+                ? "iPhone and iPad only allow notifications in the Home Screen app. Tap Share (the square with an arrow) → Add to Home Screen, open ShareAnything from that icon, then tap this bell."
               : state === "insecure"
                 ? "Notifications only work on a secure https:// address."
                 : "Click the icon left of the address bar → Notifications → Allow, then reload the page."}
@@ -143,6 +184,31 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
             </button>
           ) : null}
           {result ? <p className="mt-2 text-xs leading-5 text-ink">{result}</p> : null}
+
+          <button
+            type="button"
+            onClick={() => void check()}
+            disabled={checking}
+            className="mt-2 w-full rounded-full border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-paper disabled:opacity-50"
+          >
+            {checking ? "Checking…" : checks ? "Check again" : "Check notifications"}
+          </button>
+          {checks ? (
+            <ol className="mt-2 max-h-[45dvh] space-y-2 overflow-auto rounded-xl border border-line bg-paper p-2.5" aria-label="Notification checks">
+              {checks.map((item) => (
+                <li key={item.label} className="flex gap-2">
+                  <CheckMark status={item.status} />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink">
+                      {item.label}
+                      <span className="sr-only"> — {STATUS_WORD[item.status]}</span>
+                    </p>
+                    <p className="text-[11px] leading-4 text-ink-muted [overflow-wrap:anywhere]">{item.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : null}
 
           <details className="mt-3 rounded-xl border border-line bg-paper px-3 py-2">
             <summary className="cursor-pointer text-xs font-semibold text-ink">Not getting them? Check these</summary>

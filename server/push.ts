@@ -18,12 +18,31 @@ const KEYS_FILE = path.join(DATA_DIR, "vapid.json");
 const MAX_SUBSCRIPTIONS_PER_NOTE = 200;
 const MAX_ENDPOINT_LENGTH = 1024;
 
+/** What happened the last time we sent this device a push (for the checks in the app and admin). */
+export type DeliveryResult = { at: number; ok: boolean; status?: number; error?: string };
+
 type StoredSubscription = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   userId: string;
   createdAt: number;
+  last?: DeliveryResult;
 };
+
+/** Which push service a device uses, from its endpoint (Apple for iPhone/iPad/Safari). */
+export function pushService(endpoint: string) {
+  let host = "";
+  try {
+    host = new URL(endpoint).hostname;
+  } catch {
+    return "Unknown";
+  }
+  if (host.endsWith("push.apple.com")) return "Apple";
+  if (host.endsWith("googleapis.com")) return "Google";
+  if (host.endsWith("mozilla.com")) return "Mozilla";
+  if (host.endsWith("notify.windows.com")) return "Microsoft";
+  return host;
+}
 
 let ready: Promise<string> | null = null;
 
@@ -110,8 +129,16 @@ export function cleanSubscription(input: unknown): Omit<StoredSubscription, "use
 
 export function addSubscription(noteId: string, userId: string, subscription: NonNullable<ReturnType<typeof cleanSubscription>>) {
   return withLock(noteId, async () => {
-    const list = (await load(noteId)).filter((entry) => entry.endpoint !== subscription.endpoint);
-    list.push({ ...subscription, userId, createdAt: Date.now() });
+    const all = await load(noteId);
+    const previous = all.find((entry) => entry.endpoint === subscription.endpoint);
+    const list = all.filter((entry) => entry.endpoint !== subscription.endpoint);
+    // Re-saved on every visit: keep when it was first added and how the last push went.
+    list.push({
+      ...subscription,
+      userId,
+      createdAt: previous?.userId === userId ? previous.createdAt : Date.now(),
+      ...(previous?.last ? { last: previous.last } : {}),
+    });
     // Oldest go first when a note has too many.
     await save(noteId, list.slice(-MAX_SUBSCRIPTIONS_PER_NOTE));
   });
@@ -148,27 +175,55 @@ export async function sendPush(noteId: string, skipUserIds: Set<string>, payload
   await pushPublicKey();
   const body = JSON.stringify(payload);
   const gone: string[] = [];
+  const results = new Map<string, DeliveryResult>();
   await Promise.all(
     targets.map(async (entry) => {
+      const subscription = { endpoint: entry.endpoint, keys: entry.keys } as PushSubscription;
       try {
-        await webpush.sendNotification(entry as PushSubscription, body, { TTL: 60 * 60 * 12, urgency: "high", topic: payload.topic });
+        const response = await webpush.sendNotification(subscription, body, { TTL: 60 * 60 * 12, urgency: "high", topic: payload.topic });
+        results.set(entry.endpoint, { at: Date.now(), ok: true, status: response.statusCode });
       } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode;
+        const { statusCode: status, body: reply } = error as { statusCode?: number; body?: string };
         // 404/410: the browser dropped this subscription.
         if (status === 404 || status === 410) gone.push(entry.endpoint);
-        else console.warn("push failed", status ?? (error as Error).message);
+        const detail = (typeof reply === "string" && reply.trim() ? reply.trim() : (error as Error).message).slice(0, 160);
+        results.set(entry.endpoint, { at: Date.now(), ok: false, status, error: detail });
+        if (status !== 404 && status !== 410) console.warn("push failed", pushService(entry.endpoint), status ?? "", detail);
       }
     }),
   );
-  if (gone.length) {
-    await withLock(noteId, async () => {
-      const current = await load(noteId);
-      await save(
-        noteId,
-        current.filter((entry) => !gone.includes(entry.endpoint)),
-      );
-    });
-  }
+  await withLock(noteId, async () => {
+    const current = await load(noteId);
+    await save(
+      noteId,
+      current
+        .filter((entry) => !gone.includes(entry.endpoint))
+        .map((entry) => (results.has(entry.endpoint) ? { ...entry, last: results.get(entry.endpoint) } : entry)),
+    );
+  });
+}
+
+/** This device's subscription in a note: is it saved, and how did the last push go? */
+export async function subscriptionStatus(noteId: string, userId: string, endpoint: string) {
+  const list = await load(noteId);
+  const mine = list.find((entry) => entry.endpoint === endpoint);
+  return {
+    saved: Boolean(mine),
+    savedForYou: Boolean(mine && mine.userId === userId),
+    service: pushService(endpoint),
+    last: mine?.last ?? null,
+    yourDevices: list.filter((entry) => entry.userId === userId).length,
+  };
+}
+
+/** A note's notification devices for the admin: who, which push service, last result. No endpoints or keys. */
+export async function adminDevices(noteId: string) {
+  return (await load(noteId)).map((entry) => ({
+    userId: entry.userId,
+    service: pushService(entry.endpoint),
+    createdAt: new Date(entry.createdAt).toISOString(),
+    last: entry.last ? { ...entry.last, at: new Date(entry.last.at).toISOString() } : null,
+  }));
 }
 
 /** Drops one person's subscriptions for a note (they were removed from it). */

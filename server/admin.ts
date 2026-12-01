@@ -15,7 +15,7 @@ import {
   serverSecret,
   setNotePassword,
 } from "./note-store";
-import { adminDeletePush, adminPushTotal, subscribedUserIds } from "./push";
+import { adminDeletePush, adminDevices, adminPushTotal, subscribedUserIds } from "./push";
 import { adminDeleteSeen } from "./seen-store";
 import { adminDeleteRemoved, allowBack, removedPeople } from "./removed-store";
 import { cleanUser } from "../src/lib/chat";
@@ -311,15 +311,17 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
     }
     // People: who's here, who was here recently, who was removed.
     if (rest === "/people" && method === "GET") {
-      const [live, removed, notified] = await Promise.all([
+      const [live, removed, notified, devices] = await Promise.all([
         adminSocket()?.people(id) ?? { here: [], away: [] },
         removedPeople(id),
         subscribedUserIds(id).catch(() => new Set<string>()),
+        adminDevices(id).catch(() => []),
       ]);
       return sendJson(res, 200, {
         here: live.here.map((user) => ({ user, notified: notified.has(user.id) })),
         away: live.away,
         removed,
+        devices,
       });
     }
     // Remove a person: sent out now, and kept out of this note.

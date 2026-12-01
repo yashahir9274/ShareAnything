@@ -83,7 +83,9 @@ function listenForClicks() {
     // A push notification: go to the tab in its link (#chat, #files).
     try {
       const target = new URL(data.url ?? "", window.location.href);
-      if (target.pathname === window.location.pathname) window.location.hash = target.hash;
+      if (target.pathname !== window.location.pathname) return;
+      if (window.location.hash === target.hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+      else window.location.hash = target.hash;
     } catch {
       // ignore
     }

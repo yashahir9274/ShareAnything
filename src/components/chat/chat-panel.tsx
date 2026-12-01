@@ -51,6 +51,9 @@ async function checkName(name: string): Promise<string | null> {
 import { Avatar } from "./avatars";
 
 type ChatPanelProps = {
+  /** Scroll to this message once it's on screen (opened from a notification). */
+  focusMessage?: { id: string; at: number } | null;
+  onFocusDone?: () => void;
   messages: ChatMessage[];
   loaded: boolean;
   online: ChatUser[];
@@ -117,6 +120,8 @@ export function ChatPanel({
   files,
   maxFileSize,
   onAttach,
+  focusMessage,
+  onFocusDone,
 }: ChatPanelProps) {
   const dialogs = useDialogs();
   const listRef = useRef<HTMLDivElement>(null);
@@ -450,8 +455,33 @@ export function ChatPanel({
     if (list && stickToBottom.current) list.scrollTop = list.scrollHeight;
   }, [messages, typing.length]);
 
+  // Opened from a notification: scroll to that message and flash it (once the history has loaded).
   useEffect(() => {
-    if (identity?.named) inputRef.current?.focus();
+    if (!focusMessage || !loaded) return;
+    const row = document.getElementById(`msg-${focusMessage.id}`);
+    if (!row) {
+      // Deleted, cleared, or too old to show here: show the newest messages instead.
+      stickToBottom.current = true;
+      const list = listRef.current;
+      if (list) list.scrollTop = list.scrollHeight;
+      onFocusDone?.();
+      return;
+    }
+    stickToBottom.current = false;
+    const frame = requestAnimationFrame(() => {
+      row.scrollIntoView({ block: "center" });
+      row.classList.remove("chat-flash");
+      void row.offsetWidth; // restart the animation
+      row.classList.add("chat-flash");
+      onFocusDone?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusMessage, loaded, messages, onFocusDone]);
+
+  useEffect(() => {
+    // Not when arriving from a notification: the keyboard would cover the message.
+    if (identity?.named && !focusMessage) inputRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity?.named]);
 
   /** Whether you're at the newest message, and how many messages there were when you last were. */

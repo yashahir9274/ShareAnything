@@ -218,7 +218,7 @@ export function attachSocketServer(httpServer: HttpServer) {
     actorId: string | undefined,
     kind: "chat" | "files",
     body: string,
-    audience: { only?: Set<string>; skip?: Set<string> } = {},
+    audience: { only?: Set<string>; skip?: Set<string>; messageId?: string } = {},
   ) {
     try {
       const skip = await lookingUserIds(noteId, kind);
@@ -230,7 +230,8 @@ export function attachSocketServer(httpServer: HttpServer) {
         title: kind === "chat" ? `New message · ${label}` : `New file · ${label}`,
         body,
         tag: `${kind}:${noteId}`,
-        url: `${base}/${noteId}#${kind}`,
+        // Chat links point at the message, so tapping the notification scrolls to it.
+        url: `${base}/${noteId}#${kind}${kind === "chat" && audience.messageId ? `/${audience.messageId}` : ""}`,
         topic: `${kind}-${noteId}`.slice(0, 32),
       };
       await sendPush(noteId, skip, payload, audience.only);
@@ -628,17 +629,17 @@ export function attachSocketServer(httpServer: HttpServer) {
           const fileCount = attachments.length;
           const mentioned = new Set((message.mentions ?? []).map((user) => user.id));
           if (mentioned.size) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned you`, { only: mentioned });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned you`, { only: mentioned, messageId: message.id });
           }
           // Whoever was replied to hears "replied to you" (unless they were @mentioned already).
           const repliedTo = message.replyTo?.author.id;
           if (repliedTo && repliedTo !== author.id && !mentioned.has(repliedTo)) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} replied to you`, { only: new Set([repliedTo]) });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} replied to you`, { only: new Set([repliedTo]), messageId: message.id });
             mentioned.add(repliedTo);
           }
           // @everyone: everybody else in the note hears "mentioned everyone".
           if (message.mentionsAll) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned everyone`, { skip: mentioned });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned everyone`, { skip: mentioned, messageId: message.id });
             return;
           }
           void notifyNote(
@@ -650,7 +651,7 @@ export function attachSocketServer(httpServer: HttpServer) {
               : fileCount
               ? `${author.name} sent ${fileCount === 1 ? "a file" : `${fileCount} files`}`
               : `${author.name} sent a message`,
-            { skip: mentioned },
+            { skip: mentioned, messageId: message.id },
           );
         } catch (error) {
           if (error instanceof ChatError) return reply({ ok: false, error: error.message });

@@ -33,9 +33,17 @@ type View = "document" | "files" | "chat";
 function viewFromHash(): View {
   if (typeof window === "undefined") return "document";
   if (window.location.hash === "#files") return "files";
-  if (window.location.hash === "#chat") return "chat";
+  if (window.location.hash === "#chat" || window.location.hash.startsWith("#chat/")) return "chat";
   return "document";
 }
+
+/** #chat/<message id> (from a notification): the message to scroll to. */
+function messageFromHash(): string | null {
+  if (typeof window === "undefined") return null;
+  return /^#chat\/([a-f0-9]{24})$/.exec(window.location.hash)?.[1] ?? null;
+}
+
+export type FocusMessage = { id: string; at: number };
 
 const DOC_NOTIFY_EVERY_MS = 5 * 60 * 1000;
 
@@ -98,6 +106,17 @@ export function Notepad({ noteId }: NotepadProps) {
     noteLabelRef.current = noteLabel;
   }, [noteLabel]);
 
+  // A message to scroll to (opened from a notification). `at` lets the same message be asked for twice.
+  const [focusMessage, setFocusMessage] = useState<FocusMessage | null>(() => {
+    const id = messageFromHash();
+    return id ? { id, at: Date.now() } : null;
+  });
+  const focusDone = useCallback(() => {
+    setFocusMessage(null);
+    // Leave the address as #chat so a reload doesn't jump again.
+    if (window.location.hash.startsWith("#chat/")) window.history.replaceState(window.history.state, "", "#chat");
+  }, []);
+
   const setView = useCallback((next: View) => {
     viewRef.current = next;
     setViewState(next);
@@ -112,6 +131,9 @@ export function Notepad({ noteId }: NotepadProps) {
       const next = viewFromHash();
       viewRef.current = next;
       setViewState(next);
+      if (next === "chat") setUnreadChat(0);
+      const id = messageFromHash();
+      if (id) setFocusMessage({ id, at: Date.now() });
     }
     // Coming back to the page counts as seeing whatever tab is open.
     function onReturn() {
@@ -186,8 +208,11 @@ export function Notepad({ noteId }: NotepadProps) {
           ? `${message.author.name} sent ${fileCount === 1 ? "a file" : `${fileCount} files`}`
           : `${message.author.name} sent a message`,
         tag: `chat:${noteId}`,
-        url: viewUrl("chat"),
-        onClick: () => setView("chat"),
+        url: `${viewUrl("chat")}/${message.id}`,
+        onClick: () => {
+          setView("chat");
+          setFocusMessage({ id: message.id, at: Date.now() });
+        },
       }, { elsewhereInApp: viewRef.current !== "chat" });
     },
     [noteId, setView, viewUrl],
@@ -625,6 +650,8 @@ export function Notepad({ noteId }: NotepadProps) {
               noteId={noteId}
               onTyping={chat.notifyTyping}
               onFirstInteraction={() => void askNotificationsOnce()}
+              focusMessage={focusMessage}
+              onFocusDone={focusDone}
               files={filesState.files}
               maxFileSize={filesState.usage?.maxFileSize}
               onAttach={(files) =>

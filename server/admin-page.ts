@@ -149,7 +149,7 @@ main{min-width:0;min-height:0;display:grid}
 .facts .lock dd{color:var(--warn)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0;padding-bottom:20px;border-bottom:1px solid var(--line)}
 .actions .sep{flex:1}
-.subtabs{display:flex;gap:2px;margin:18px 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;width:max-content;max-width:100%}
+.subtabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:18px 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;width:max-content;max-width:100%}
 .subtabs button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer}
 .subtabs button:hover{color:var(--ink)}
 .subtabs button[aria-selected=true]{background:var(--raise);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.35)}
@@ -175,6 +175,18 @@ main{min-width:0;min-height:0;display:grid}
 .file .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
 .file .sub{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
 .file a{font-size:13.5px;font-weight:600}
+
+/* people */
+.people{display:grid;gap:22px;max-width:80ch}
+.people h3{font-size:13.5px;font-weight:600;color:var(--muted);margin:0 0 6px;display:flex;gap:8px;align-items:baseline}
+.people h3 span{font-variant-numeric:tabular-nums;color:var(--faint);font-weight:500}
+.person{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:2px 12px;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
+.person:hover{background:var(--panel)}
+.person .avatar{grid-row:1/span 2}
+.person .pname{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .psub{grid-column:2;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+.person .btn{grid-column:3;grid-row:1/span 2;height:32px;padding:0 11px}
+.person.gone .pname{color:var(--muted)}
 
 /* blocked words */
 .words{overflow:auto;padding:30px 36px 48px}
@@ -239,6 +251,9 @@ dialog[open]{animation:pop .18s var(--ease)}
   .detail h2{font-size:22px}
   .actions .sep{display:none}
   .msg .icon-btn{opacity:1}
+  .subtabs{width:100%}
+  .subtabs button{flex:1;justify-content:center;padding:0 6px;gap:5px}
+  .subtabs svg.i{display:none}
   .words{padding:20px 16px 40px}
 }
 .status-m{display:none;padding:12px 14px 0}
@@ -357,6 +372,9 @@ dialog[open]{animation:pop .18s var(--ease)}
     check: "M5 12l5 5 9-10",
     dot: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
     bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z|M10 20a2 2 0 0 0 4 0",
+    users: "M16 19a5 5 0 0 0-10 0|M11 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M19 19a4 4 0 0 0-3-3.9|M15.5 4.3a3.5 3.5 0 0 1 0 6.4",
+    userx: "M15 19a6 6 0 0 0-12 0|M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M17 8l4 4|M21 8l-4 4",
+    usercheck: "M15 19a6 6 0 0 0-12 0|M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M16 10l2 2 4-4",
   };
   function icon(name) {
     const svg = document.createElementNS(SVG, "svg");
@@ -573,7 +591,10 @@ dialog[open]{animation:pop .18s var(--ease)}
       if (isPhone()) window.scrollTo(0, 0);
     }
     try {
-      renderDetail(await api("/notes/" + encodeURIComponent(id)));
+      const base = "/notes/" + encodeURIComponent(id);
+      const [note, people] = await Promise.all([api(base), api(base + "/people").catch(() => ({ here: [], away: [], removed: [] }))]);
+      note.people = people;
+      renderDetail(note);
     } catch (error) {
       $("detail").replaceChildren(el("p", { class: "bad", text: error.message }));
     }
@@ -616,7 +637,8 @@ dialog[open]{animation:pop .18s var(--ease)}
       } }, icon("trash"), "Delete note"),
     );
 
-    const tabs = [["document", "Document", "notes", null], ["chat", "Chat", "chat", note.totalMessages], ["files", "Files", "file", note.files.length]];
+    const people = note.people || { here: [], away: [], removed: [] };
+    const tabs = [["document", "Document", "notes", null], ["chat", "Chat", "chat", note.totalMessages], ["files", "Files", "file", note.files.length], ["people", "People", "users", people.here.length + people.away.length]];
     const subtabs = el("div", { class: "subtabs", role: "tablist" }, ...tabs.map(([key, label, ic, n]) =>
       el("button", { role: "tab", "aria-selected": String(subtab === key), onclick: () => { subtab = key; renderDetail(note); } },
         icon(ic), label, n != null ? el("span", { class: "n", text: number(n) }) : null)));
@@ -649,6 +671,44 @@ dialog[open]{animation:pop .18s var(--ease)}
         ));
       }
       body.append(list);
+    } else if (subtab === "people") {
+      const avatarFor = (user) => {
+        const a = el("span", { class: "avatar", text: (user.name || "?").trim().charAt(0).toUpperCase(), "aria-hidden": "true" });
+        if (/^#[0-9a-f]{6}$/i.test(user.color || "")) a.style.background = user.color;
+        return a;
+      };
+      const removeButton = (user) => el("button", { class: "btn danger", "aria-label": "Remove " + user.name, onclick: async () => {
+        const ok = await confirmAction({
+          title: "Remove " + user.name + " from this note?",
+          body: "They’re sent out right away and can’t open /" + note.id + " again from that browser. Their notifications for this note stop. Their messages stay. You can allow them back later.",
+          action: "Remove",
+        });
+        if (ok) run(() => api(path + "/people/remove", { method: "POST", body: JSON.stringify({ user }) }), () => { toast(user.name + " removed"); refresh(); });
+      } }, icon("userx"), "Remove");
+      const group = (title, rows) => el("section", {}, el("h3", {}, title, el("span", { text: number(rows.length) })), ...rows);
+      const sections = el("div", { class: "people" });
+      if (people.here.length) {
+        sections.append(group("Here now", people.here.map(({ user, notified }) => el("div", { class: "person" },
+          avatarFor(user), el("span", { class: "pname", text: user.name }),
+          el("span", { class: "psub" }, el("span", { class: "tag live" }, icon("dot"), "In the note"), notified ? el("span", { class: "tag" }, icon("bell"), "Notifications on") : null),
+          removeButton(user)))));
+      }
+      if (people.away.length) {
+        sections.append(group("Recently here", people.away.map(({ user, lastSeen, notified }) => el("div", { class: "person" },
+          avatarFor(user), el("span", { class: "pname", text: user.name }),
+          el("span", { class: "psub" }, el("span", { text: "Last seen " + ago(lastSeen) }), notified ? el("span", { class: "tag" }, icon("bell"), "Notifications on") : null),
+          removeButton(user)))));
+      }
+      if (people.removed.length) {
+        sections.append(group("Removed", people.removed.map(({ user, removedAt }) => el("div", { class: "person gone" },
+          avatarFor(user), el("span", { class: "pname", text: user.name }),
+          el("span", { class: "psub", text: "Removed " + ago(removedAt) }),
+          el("button", { class: "btn", "aria-label": "Allow " + user.name + " back", onclick: () =>
+            run(() => api(path + "/people/" + encodeURIComponent(user.id) + "/removed", { method: "DELETE" }), () => { toast(user.name + " can open the note again"); refresh(); }),
+          }, icon("usercheck"), "Allow again")))));
+      }
+      if (!sections.children.length) body.append(el("p", { class: "note-line", text: "Nobody has opened this note in the last 30 days." }));
+      else body.append(sections);
     } else {
       if (!note.files.length) body.append(el("p", { class: "note-line", text: "No files shared in this note." }));
       const list = el("div", { class: "files" });

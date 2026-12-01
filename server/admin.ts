@@ -17,6 +17,8 @@ import {
 } from "./note-store";
 import { adminDeletePush, adminPushTotal, subscribedUserIds } from "./push";
 import { adminDeleteSeen } from "./seen-store";
+import { adminDeleteRemoved, allowBack, removedPeople } from "./removed-store";
+import { cleanUser } from "../src/lib/chat";
 
 /**
  * The admin panel: a separate page at ADMIN_PATH (default "/sa-control-room"), signed in
@@ -200,7 +202,7 @@ async function stats() {
 async function deleteWholeNote(id: string) {
   adminSocket()?.noteDeleted(id);
   await adminDeleteNote(id);
-  await Promise.all([adminDeleteChat(id), adminDeleteNoteFiles(id), adminDeletePush(id), adminDeleteSeen(id)]);
+  await Promise.all([adminDeleteChat(id), adminDeleteNoteFiles(id), adminDeletePush(id), adminDeleteSeen(id), adminDeleteRemoved(id)]);
 }
 
 // ---- router -------------------------------------------------------------------
@@ -306,6 +308,32 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
       await setNotePassword(id, null, null);
       adminSocket()?.passwordRemoved(id);
       return sendJson(res, 200, { ok: true });
+    }
+    // People: who's here, who was here recently, who was removed.
+    if (rest === "/people" && method === "GET") {
+      const [live, removed, notified] = await Promise.all([
+        adminSocket()?.people(id) ?? { here: [], away: [] },
+        removedPeople(id),
+        subscribedUserIds(id).catch(() => new Set<string>()),
+      ]);
+      return sendJson(res, 200, {
+        here: live.here.map((user) => ({ user, notified: notified.has(user.id) })),
+        away: live.away,
+        removed,
+      });
+    }
+    // Remove a person: sent out now, and kept out of this note.
+    if (rest === "/people/remove" && method === "POST") {
+      const body = (await readJson(req, 4096).catch(() => ({}))) as { user?: unknown };
+      const user = cleanUser(body.user);
+      if (!user) return sendJson(res, 400, { error: "Invalid person" });
+      if (!adminSocket()) return sendJson(res, 503, { error: "Live connections aren’t ready. Try again." });
+      await adminSocket()!.removeUser(id, user);
+      return sendJson(res, 200, { ok: true });
+    }
+    const allowMatch = /^\/people\/([A-Za-z0-9_-]{8,64})\/removed$/.exec(rest);
+    if (allowMatch && method === "DELETE") {
+      return sendJson(res, 200, { ok: await allowBack(id, allowMatch[1]) });
     }
     // Clear the whole chat (files shared in it stay in Files).
     if (rest === "/messages" && method === "DELETE") {

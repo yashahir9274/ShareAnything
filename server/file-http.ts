@@ -5,6 +5,7 @@ import { isValidNoteId } from "../src/lib/note-types";
 import { cleanUser } from "../src/lib/chat";
 import { FileError, fileBlobPath, getFile, saveUpload } from "./file-store";
 import { checkNoteAccess } from "./note-store";
+import { isRemoved } from "./removed-store";
 import { blockedMessage, findBlocked, maskBlocked } from "./blocked-words";
 
 /**
@@ -73,6 +74,9 @@ async function handleUpload(req: IncomingMessage, res: ServerResponse, noteId: s
     if (user) uploader = { id: user.id, name: maskBlocked(user.name) };
   } catch {
     // bad encoding: upload anonymously
+  }
+  if (uploader && (await isRemoved(noteId, uploader.id))) {
+    return sendJson(res, 403, { error: "The site admin removed you from this note." });
   }
 
   const blockedName = findBlocked(name);

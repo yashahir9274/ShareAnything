@@ -13,8 +13,9 @@ import type {
   YUpdatePayload,
 } from "@/lib/note-types";
 import { getSocket, isSocketConnected, subscribeToConnection } from "@/lib/socket";
+import { getIdentity } from "@/lib/identity";
 
-export type Access = "loading" | "locked" | "open" | "unavailable";
+export type Access = "loading" | "locked" | "open" | "unavailable" | "removed";
 export type SaveState = "saved" | "syncing" | "error";
 
 /** Transaction origin for changes that came from the server, so they aren't echoed back. */
@@ -160,13 +161,14 @@ export function useNoteSync(noteId: string) {
     const socket = getSocket();
     let cancelled = false;
 
-    socket.emit("note:join", { noteId, token: readToken(noteId) }, (result: JoinResult) => {
+    socket.emit("note:join", { noteId, token: readToken(noteId), userId: getIdentity().id }, (result: JoinResult) => {
       if (cancelled) return;
       if (!result.ok) {
         setSaveState("error");
         setSaveError(result.error);
         // This address can't be used (e.g. it has a blocked word): show why instead of "Opening…".
         if (result.unavailable) setAccess("unavailable");
+        if (result.removed) setAccess("removed");
         return;
       }
       if (result.status === "locked") {
@@ -216,6 +218,14 @@ export function useNoteSync(noteId: string) {
       window.location.replace("/");
     }
     socket.on("note:deleted", handleDeleted);
+    // The site admin removed this person from the note.
+    function handleRemoved(payload: { noteId: string }) {
+      if (payload.noteId !== noteId) return;
+      queueRef.current = [];
+      setSaveError("The site admin removed you from this note.");
+      setAccess("removed");
+    }
+    socket.on("note:removed", handleRemoved);
 
     return () => {
       cancelled = true;
@@ -225,6 +235,7 @@ export function useNoteSync(noteId: string) {
       socket.off("note:lock-state", handleLockState);
       socket.off("note:locked", handleLocked);
       socket.off("note:deleted", handleDeleted);
+      socket.off("note:removed", handleRemoved);
     };
   }, [connected, noteId, doc, flush, applySnapshot, setAccess, resync]);
 

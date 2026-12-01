@@ -309,12 +309,12 @@ export function Notepad({ noteId }: NotepadProps) {
     );
   }
 
-  if (access === "unavailable") {
+  if (access === "unavailable" || access === "removed") {
     return (
       <div className="atmosphere flex min-h-dvh items-center justify-center px-6">
         <div className="editor-shell paper-grain w-full max-w-md rounded-[28px] border border-line bg-paper-elevated p-8 animate-fade-up">
           <p className="font-display text-sm text-accent">ShareAnything</p>
-          <h1 className="mt-3 font-display text-3xl leading-tight text-ink">This note can’t be opened</h1>
+          <h1 className="mt-3 font-display text-3xl leading-tight text-ink">{access === "removed" ? "You can’t open this note" : "This note can’t be opened"}</h1>
           <p className="mt-2 text-sm leading-6 text-ink-muted">{saveError}</p>
           <button
             type="button"

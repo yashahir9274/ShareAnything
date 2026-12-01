@@ -1,4 +1,4 @@
-import type { ChatMessage } from "../src/lib/chat";
+import type { AwayUser, ChatMessage, ChatUser } from "../src/lib/chat";
 
 /** What the admin panel needs from the live (Socket.io) side. Set by socket.ts at startup. */
 export type AdminSocketHooks = {
@@ -10,6 +10,10 @@ export type AdminSocketHooks = {
   noteDeleted(noteId: string): void;
   /** Shows changed chat messages (e.g. removed by the admin) to everyone in the note. */
   messagesChanged(noteId: string, messages: ChatMessage[]): void;
+  /** Who is in a note now, and who was there recently. */
+  people(noteId: string): Promise<{ here: ChatUser[]; away: AwayUser[] }>;
+  /** Removes a person from a note: sends them out now and keeps them out. */
+  removeUser(noteId: string, user: ChatUser): Promise<void>;
   /** The admin cleared a note's whole chat: empty it for everyone who has the note open. */
   chatCleared(noteId: string): void;
   /** The admin removed a note's password. */

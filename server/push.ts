@@ -171,6 +171,15 @@ export async function sendPush(noteId: string, skipUserIds: Set<string>, payload
   }
 }
 
+/** Drops one person's subscriptions for a note (they were removed from it). */
+export function removeUserSubscriptions(noteId: string, userId: string) {
+  return withLock(noteId, async () => {
+    const list = await load(noteId);
+    const kept = list.filter((entry) => entry.userId !== userId);
+    if (kept.length !== list.length) await save(noteId, kept);
+  });
+}
+
 /** How many push subscriptions a person has for a note (for the "test notification" check). */
 export async function countSubscriptions(noteId: string, userId: string) {
   return (await load(noteId)).filter((entry) => entry.userId === userId).length;

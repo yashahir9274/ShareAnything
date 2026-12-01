@@ -30,10 +30,12 @@ import {
   countSubscriptions,
   pushPublicKey,
   removeSubscription,
+  removeUserSubscriptions,
   sendPush,
   subscribedUserIds,
 } from "./push";
 import { markSeen, seenPeople } from "./seen-store";
+import { addRemoved, isRemoved, removedIds } from "./removed-store";
 import { blockedMessage, findBlocked, maskBlocked } from "./blocked-words";
 import { setAdminSocketHooks } from "./admin-hooks";
 import { adminNoteSummary } from "./note-store";
@@ -151,6 +153,8 @@ export function attachSocketServer(httpServer: HttpServer) {
     for (const entry of await seenPeople(noteId)) note(entry.user, Date.parse(entry.lastSeen));
     for (const message of await recentMessages(noteId).catch(() => [])) note(message.author, Date.parse(message.createdAt));
     const notified = await subscribedUserIds(noteId).catch(() => new Set<string>());
+    // People the admin removed don't show up as "away".
+    for (const id of await removedIds(noteId).catch(() => new Set<string>())) people.delete(id);
     const cutoff = Date.now() - AWAY_WINDOW_MS;
     return [...people.values()]
       .filter((p) => p.lastSeen >= cutoff)
@@ -280,6 +284,27 @@ export function attachSocketServer(httpServer: HttpServer) {
     socket.emit("note:locked", { noteId, reason } satisfies LockedEvent);
   }
 
+  /** Sends one connection out of a note: the admin removed this person. */
+  function kickSocket(socket: AppSocket, noteId: string) {
+    clearTimer(socket, noteId);
+    socket.data.access.delete(noteId);
+    socket.data.grants.delete(noteId);
+    socket.data.looking.delete(noteId);
+    void socket.leave(roomName(noteId));
+    setPresence(socket.id, noteId, null);
+    socket.emit("note:removed", { noteId });
+  }
+
+  /** Removes a person from a note: every tab of theirs is sent out now. */
+  async function kickUser(noteId: string, userId: string) {
+    const entries = presence.get(noteId);
+    for (const remote of await io.in(roomName(noteId)).fetchSockets()) {
+      if (entries?.get(remote.id)?.id !== userId) continue;
+      const socket = realSocket(remote.id);
+      if (socket) kickSocket(socket, noteId);
+    }
+  }
+
   /** Locks the viewer out again when their unlock expires ("lock again after"). */
   async function scheduleExpiry(socket: AppSocket, noteId: string) {
     clearTimer(socket, noteId);
@@ -339,10 +364,13 @@ export function attachSocketServer(httpServer: HttpServer) {
       reply({ ok: true, name });
     });
 
-    socket.on("note:join", async (input: { noteId?: unknown; token?: unknown }, ack: unknown) => {
+    socket.on("note:join", async (input: { noteId?: unknown; token?: unknown; userId?: unknown }, ack: unknown) => {
       const reply = safeAck<JoinResult>(ack);
       const noteId = input?.noteId;
       if (!isValidNoteId(noteId)) return reply({ ok: false, error: "Invalid note id" });
+      if (await isRemoved(noteId, input.userId)) {
+        return reply({ ok: false, removed: true, error: "The site admin removed you from this note." });
+      }
       // A new note can't be made at an address with a blocked word ("/bad-word"); existing ones still open.
       const blockedId = findBlocked(noteId.replace(/[-_]+/g, " "));
       if (blockedId && !(await adminNoteSummary(noteId))) {
@@ -511,10 +539,13 @@ export function attachSocketServer(httpServer: HttpServer) {
     );
 
     // ---- chat, presence, typing ----
-    socket.on("note:presence", (input: { noteId?: unknown; user?: unknown }) => {
+    socket.on("note:presence", async (input: { noteId?: unknown; user?: unknown }) => {
       if (!hasAccess(socket, input?.noteId)) return;
+      const noteId = input.noteId;
       const user = cleanUser(input.user);
-      if (user) setPresence(socket.id, input.noteId, shownUser(user));
+      if (!user) return;
+      if (await isRemoved(noteId, user.id)) return kickSocket(socket, noteId);
+      setPresence(socket.id, noteId, shownUser(user));
     });
 
     socket.on("note:chat-history", async (input: { noteId?: unknown }, ack: unknown) => {
@@ -547,6 +578,10 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         const author = cleanUser(input.user);
         if (!author) return reply({ ok: false, error: "Set your name first" });
+        if (await isRemoved(input.noteId, author.id)) {
+          kickSocket(socket, input.noteId);
+          return reply({ ok: false, error: "The site admin removed you from this note." });
+        }
         if (!allowSend(socket.id)) return reply({ ok: false, error: "You’re sending messages too fast" });
         // Blocked words (admin list): not in messages, and not in the name people see.
         const blockedText = typeof input.text === "string" ? findBlocked(input.text) : null;
@@ -813,6 +848,16 @@ export function attachSocketServer(httpServer: HttpServer) {
     },
     messagesChanged: (noteId, messages) => {
       for (const message of messages) io.to(roomName(noteId)).emit("note:chat-update", { noteId, message });
+    },
+    people: async (noteId) => {
+      const here = presenceList(noteId);
+      const away = await awayList(noteId, new Set(here.map((u) => u.id))).catch(() => [] as AwayUser[]);
+      return { here, away };
+    },
+    removeUser: async (noteId, user) => {
+      await addRemoved(noteId, user);
+      await Promise.all([kickUser(noteId, user.id), removeUserSubscriptions(noteId, user.id)]);
+      broadcastPresence(noteId);
     },
     chatCleared: (noteId) => {
       io.to(roomName(noteId)).emit("note:chat-cleared", { noteId });

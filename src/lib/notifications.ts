@@ -166,6 +166,12 @@ export async function askOnceForNotifications(): Promise<EnableResult | null> {
 
 export function disableNotifications() {
   setWanted(false);
+  // Turned off on purpose: don't carry the old notes over when they're turned on again.
+  try {
+    localStorage.removeItem(ENDPOINT_KEY);
+  } catch {
+    // ignore
+  }
   // Drop the push subscription: the server forgets it (for every note) on its next send.
   void getPushSubscription(null).then((subscription) => subscription?.unsubscribe());
 }
@@ -198,12 +204,52 @@ export async function getPushSubscription(serverKey: string | null): Promise<Pus
     const existing = await reg.pushManager.getSubscription();
     if (!serverKey) return existing;
     const key = keyToBytes(serverKey);
-    if (existing && sameKey(existing.options.applicationServerKey, key)) return existing;
-    if (existing) await existing.unsubscribe(); // made with another server key
-    return await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const subscription =
+      existing && sameKey(existing.options.applicationServerKey, key)
+        ? existing
+        : await (async () => {
+            if (existing) await existing.unsubscribe(); // made with another server key
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+          })();
+    void renewIfChanged(subscription);
+    return subscription;
   } catch {
     // e.g. Brave with "Google services for push messaging" off, or a private window.
     return null;
+  }
+}
+
+const ENDPOINT_KEY = "shareanything:push-endpoint";
+
+/**
+ * The browser can swap its push address at any time (Safari never says so). If this one
+ * differs from the last one we used, have the server move every note over to it, so
+ * notifications keep arriving for notes that aren't open.
+ */
+async function renewIfChanged(subscription: PushSubscription) {
+  let previous: string | null = null;
+  try {
+    previous = localStorage.getItem(ENDPOINT_KEY);
+  } catch {
+    return;
+  }
+  if (previous === subscription.endpoint) return;
+  if (previous) {
+    try {
+      const response = await fetch("/api/push/renew", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oldEndpoint: previous, subscription: subscription.toJSON() }),
+      });
+      if (!response.ok && response.status !== 400) return; // try again next time
+    } catch {
+      return;
+    }
+  }
+  try {
+    localStorage.setItem(ENDPOINT_KEY, subscription.endpoint);
+  } catch {
+    // ignore
   }
 }
 

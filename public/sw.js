@@ -54,5 +54,30 @@ self.addEventListener("push", (event) => {
   );
 });
 
-// The browser replaced the subscription: the page subscribes again next time it opens.
-self.addEventListener("pushsubscriptionchange", () => {});
+function keyToBytes(base64url) {
+  const base64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
+
+// The browser replaced (or dropped) the subscription. Without this, notifications quietly
+// stop until each note is opened again: subscribe anew and tell the server to swap it in.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      const oldEndpoint = event.oldSubscription && event.oldSubscription.endpoint;
+      let next = event.newSubscription;
+      if (!next) {
+        const response = await fetch("/api/push/key", { cache: "no-store" });
+        const { key } = await response.json();
+        if (!key) return;
+        next = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(key) });
+      }
+      if (!oldEndpoint) return; // nothing to swap; the page re-subscribes its notes when opened
+      await fetch("/api/push/renew", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oldEndpoint, subscription: next.toJSON() }),
+      });
+    })().catch(() => {}),
+  );
+});

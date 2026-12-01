@@ -181,6 +181,38 @@ export async function subscribedUserIds(noteId: string) {
   return new Set((await load(noteId)).map((entry) => entry.userId));
 }
 
+/**
+ * The browser swapped a subscription for a new one (`pushsubscriptionchange`, or noticed by
+ * the page): point every note that had the old address at the new one, keeping who it belongs to.
+ * Knowing the old endpoint is the proof: it's a long secret URL only that browser had.
+ * Returns how many notes were updated.
+ */
+export async function renewSubscription(oldEndpoint: string, next: NonNullable<ReturnType<typeof cleanSubscription>>) {
+  if (oldEndpoint === next.endpoint) return 0;
+  let names: string[] = [];
+  try {
+    names = await fs.readdir(NOTES_DIR);
+  } catch {
+    return 0;
+  }
+  let updated = 0;
+  for (const name of names) {
+    const match = /^(.+)\.push\.json$/.exec(name);
+    if (!match || !isValidNoteId(match[1])) continue;
+    const noteId = match[1];
+    await withLock(noteId, async () => {
+      const list = await load(noteId);
+      const old = list.find((entry) => entry.endpoint === oldEndpoint);
+      if (!old) return;
+      const kept = list.filter((entry) => entry.endpoint !== oldEndpoint && entry.endpoint !== next.endpoint);
+      kept.push({ ...next, userId: old.userId, createdAt: Date.now() });
+      await save(noteId, kept);
+      updated++;
+    });
+  }
+  return updated;
+}
+
 /** Removes a note's push subscriptions (when the note is deleted). */
 export function adminDeletePush(noteId: string) {
   return withLock(noteId, () => save(noteId, []));

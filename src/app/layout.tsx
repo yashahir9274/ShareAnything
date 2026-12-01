@@ -34,6 +34,9 @@ export const metadata: Metadata = {
   title: "ShareAnything — Instant shared notes & files",
   description,
   applicationName: "ShareAnything",
+  // iPhone/iPad: "Add to Home Screen" opens as its own app (needed there for notifications).
+  appleWebApp: { capable: true, title: "ShareAnything", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
   openGraph: {
     type: "website",
     siteName: "ShareAnything",

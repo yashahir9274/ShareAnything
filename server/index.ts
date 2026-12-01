@@ -6,6 +6,7 @@ import { handleEmojiRequest } from "./emoji-http";
 import { handleGifRequest } from "./gif-http";
 import { handleAdminRequest } from "./admin";
 import { handleManifestRequest } from "./manifest-http";
+import { handlePushRequest } from "./push-http";
 import { handleFileRequest } from "./file-http";
 import { handleNewNoteRequest } from "./new-note-http";
 import { flushAllNotes } from "./note-store";
@@ -56,6 +57,8 @@ app
       if (handleEmojiRequest(req, res)) return;
       // Per-note "add to home screen" settings, so the installed app opens that note.
       if (handleManifestRequest(req, res)) return;
+      // Push key + subscription renewal (used by the service worker).
+      if (handlePushRequest(req, res)) return;
       // GIF search (GIPHY, key kept on the server).
       if (handleGifRequest(req, res)) return;
       // Admin panel (its own secret path; see server/admin.ts).

@@ -6,6 +6,7 @@ import type {
   JoinResult,
   LockStateEvent,
   LockedEvent,
+  PasswordChangeInfo,
   NoteSnapshot,
   SetPasswordResult,
   RecoverResult,
@@ -17,7 +18,7 @@ import { getSocket, isSocketConnected, subscribeToConnection } from "@/lib/socke
 import { getIdentity } from "@/lib/identity";
 
 /** Result of setting or resetting a password: an error, or a new recovery code to show once. */
-export type PasswordChange = { error: string | null; recoveryCode?: string };
+export type PasswordChange = { error: string | null; recoveryCode?: string; byOwner?: boolean };
 
 export type Access = "loading" | "locked" | "open" | "unavailable" | "removed";
 export type SaveState = "saved" | "syncing" | "error";
@@ -65,6 +66,8 @@ export function useNoteSync(noteId: string) {
   const [relockMinutes, setRelockMinutes] = useState<number | null>(null);
   /** Why the lock screen is showing: someone set a new password, or your unlock expired. */
   const [lockReason, setLockReason] = useState<"password-set" | "expired" | null>(null);
+  /** Who last changed the password (shown on the lock screen). */
+  const [lockChange, setLockChange] = useState<PasswordChangeInfo | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState("");
 
@@ -176,6 +179,7 @@ export function useNoteSync(noteId: string) {
         return;
       }
       if (result.status === "locked") {
+        setLockChange(result.change ?? null);
         writeToken(noteId, null);
         queueRef.current = [];
         setAccess("locked");
@@ -203,6 +207,7 @@ export function useNoteSync(noteId: string) {
     function handleLocked(payload: LockedEvent) {
       if (payload.noteId !== noteId) return;
       setLockReason(payload.reason ?? null);
+      if (payload.change !== undefined) setLockChange(payload.change ?? null);
       writeToken(noteId, null);
       queueRef.current = [];
       setAccess("locked");
@@ -299,20 +304,20 @@ export function useNoteSync(noteId: string) {
           .timeout(15000)
           .emit(
             "note:recover",
-            { noteId, code: code.trim() || undefined, secret: me.secret, userId: me.id, password },
+            { noteId, code: code.trim() || undefined, secret: me.secret, userId: me.id, user: { id: me.id, name: me.name, color: me.color }, password },
             (error: unknown, result: RecoverResult) => {
               if (error) return resolve({ error: "Couldn’t reach the server. Try again." });
               if (!result.ok) return resolve({ error: result.error });
               writeToken(noteId, result.token);
               applySnapshot(result.note);
-              resolve({ error: null, recoveryCode: result.recoveryCode });
+              resolve({ error: null, recoveryCode: result.recoveryCode, byOwner: result.byOwner });
             },
           );
       }),
     [noteId, applySnapshot],
   );
 
-  return { doc, access, locked, relockMinutes, lockReason, connected, saveState, saveError, unlock, changePassword, recover };
+  return { doc, access, locked, relockMinutes, lockReason, lockChange, connected, saveState, saveError, unlock, changePassword, recover };
 }
 
 /** Current string value of a Y.Text, re-rendering on changes. */

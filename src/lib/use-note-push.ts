@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { getSocket } from "@/lib/socket";
-import { getPushSubscription, pageIsAway, setPushActive, useNotifyState } from "@/lib/notifications";
+import { getPushSubscription, pageIsAway, setPushActive, useNotifyPrefs, useNotifyState } from "@/lib/notifications";
 
 /**
  * Real push notifications for one note: while notifications are on, this browser is
@@ -25,6 +25,7 @@ export function useNotePush({
   view: "document" | "files" | "chat";
 }) {
   const state = useNotifyState();
+  const prefs = useNotifyPrefs(noteId);
 
   // "Looking" = this page is visible, focused, and used in the last minute. Others' activity then shows live, no push.
   useEffect(() => {
@@ -90,7 +91,7 @@ export function useNotePush({
         .timeout(10000)
         .emit(
           "note:push-subscribe",
-          { noteId, userId, subscription: subscription.toJSON() },
+          { noteId, userId, subscription: subscription.toJSON(), prefs },
           (error: unknown, result: { ok: boolean }) => {
             if (!cancelled) setPushActive(noteId, !error && Boolean(result?.ok));
           },
@@ -100,5 +101,5 @@ export function useNotePush({
     return () => {
       cancelled = true;
     };
-  }, [noteId, enabled, connected, userId, state]);
+  }, [noteId, enabled, connected, userId, state, prefs]);
 }

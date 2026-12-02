@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import webpush, { type PushSubscription } from "web-push";
 import { isValidNoteId } from "../src/lib/note-types";
-import type { PushPayload } from "../src/lib/push-types";
+import { wantsPush, type NotifyPrefs, type PushPayload, type PushReason } from "../src/lib/push-types";
 
 /**
  * Web Push: notifies people about new chat messages and files even when the note
@@ -27,6 +27,8 @@ type StoredSubscription = {
   userId: string;
   createdAt: number;
   last?: DeliveryResult;
+  /** What this device wants to hear about in this note (default: mentions and replies only). */
+  prefs?: NotifyPrefs;
 };
 
 /** Which push service a device uses, from its endpoint (Apple for iPhone/iPad/Safari). */
@@ -127,7 +129,12 @@ export function cleanSubscription(input: unknown): Omit<StoredSubscription, "use
   return { endpoint, keys: { p256dh, auth } };
 }
 
-export function addSubscription(noteId: string, userId: string, subscription: NonNullable<ReturnType<typeof cleanSubscription>>) {
+export function addSubscription(
+  noteId: string,
+  userId: string,
+  subscription: NonNullable<ReturnType<typeof cleanSubscription>>,
+  prefs?: NotifyPrefs | null,
+) {
   return withLock(noteId, async () => {
     const all = await load(noteId);
     const previous = all.find((entry) => entry.endpoint === subscription.endpoint);
@@ -138,6 +145,7 @@ export function addSubscription(noteId: string, userId: string, subscription: No
       userId,
       createdAt: previous?.userId === userId ? previous.createdAt : Date.now(),
       ...(previous?.last ? { last: previous.last } : {}),
+      ...(prefs ? { prefs } : previous?.prefs ? { prefs: previous.prefs } : {}),
     });
     // Oldest go first when a note has too many.
     await save(noteId, list.slice(-MAX_SUBSCRIPTIONS_PER_NOTE));
@@ -153,10 +161,11 @@ export function removeSubscription(noteId: string, endpoint: string) {
 }
 
 /** After a new password, people have to opt in again once they've unlocked (except whoever set it). */
-export function clearSubscriptions(noteId: string, keepUserId?: string) {
+export function clearSubscriptions(noteId: string, keepUserIds?: string | Array<string | null | undefined>) {
+  const keep = new Set((Array.isArray(keepUserIds) ? keepUserIds : [keepUserIds]).filter((id): id is string => Boolean(id)));
   return withLock(noteId, async () => {
     const list = await load(noteId);
-    const kept = keepUserId ? list.filter((entry) => entry.userId === keepUserId) : [];
+    const kept = list.filter((entry) => keep.has(entry.userId));
     if (kept.length !== list.length) await save(noteId, kept);
   });
 }
@@ -166,10 +175,17 @@ export function clearSubscriptions(noteId: string, keepUserId?: string) {
  * (the sender, and people who are looking at the note right now). With `onlyUserIds`,
  * only those people (e.g. the ones @mentioned).
  */
-export async function sendPush(noteId: string, skipUserIds: Set<string>, payload: PushPayload, onlyUserIds?: Set<string>) {
+export async function sendPush(
+  noteId: string,
+  skipUserIds: Set<string>,
+  payload: PushPayload,
+  onlyUserIds?: Set<string>,
+  reason: PushReason = "always",
+) {
   const list = await load(noteId);
   const targets = list.filter(
-    (entry) => !skipUserIds.has(entry.userId) && (!onlyUserIds || onlyUserIds.has(entry.userId)),
+    (entry) =>
+      !skipUserIds.has(entry.userId) && (!onlyUserIds || onlyUserIds.has(entry.userId)) && wantsPush(entry.prefs, reason),
   );
   if (!targets.length) return;
   await pushPublicKey();

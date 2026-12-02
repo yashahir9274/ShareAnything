@@ -22,6 +22,8 @@ import {
   setNotePassword,
   PasswordOwnerError,
   passwordOwnership,
+  passwordChangeInfo,
+  newNoteRecoveryCode,
   recoverNote,
   unlockNote,
   noteLabel,
@@ -50,7 +52,7 @@ function shownUser<T extends { name: string }>(user: T): T {
   const name = maskBlocked(user.name);
   return name === user.name ? user : { ...user, name };
 }
-import type { PushPayload } from "../src/lib/push-types";
+import { cleanNotifyPrefs, type PushPayload, type PushReason } from "../src/lib/push-types";
 import { cleanGif } from "../src/lib/gifs";
 import { FileError, deleteFile, fileEvents, listFiles, renameFile } from "./file-store";
 import { isValidFileId, type FileEvent } from "../src/lib/files";
@@ -222,7 +224,7 @@ export function attachSocketServer(httpServer: HttpServer) {
     actorId: string | undefined,
     kind: "chat" | "files",
     body: string,
-    audience: { only?: Set<string>; skip?: Set<string>; messageId?: string } = {},
+    audience: { only?: Set<string>; skip?: Set<string>; messageId?: string; reason?: PushReason } = {},
   ) {
     try {
       const skip = await lookingUserIds(noteId, kind);
@@ -238,7 +240,7 @@ export function attachSocketServer(httpServer: HttpServer) {
         url: `${base}/${noteId}#${kind}${kind === "chat" && audience.messageId ? `/${audience.messageId}` : ""}`,
         topic: `${kind}-${noteId}`.slice(0, 32),
       };
-      await sendPush(noteId, skip, payload, audience.only);
+      await sendPush(noteId, skip, payload, audience.only, audience.reason ?? "message");
     } catch (error) {
       console.warn("push notify failed", (error as Error).message);
     }
@@ -281,13 +283,13 @@ export function attachSocketServer(httpServer: HttpServer) {
   }
 
   /** Takes away a viewer's access to a note; their page shows the lock screen. */
-  function revoke(socket: AppSocket, noteId: string, reason: LockedEvent["reason"]) {
+  function revoke(socket: AppSocket, noteId: string, reason: LockedEvent["reason"], change?: LockedEvent["change"]) {
     clearTimer(socket, noteId);
     socket.data.access.delete(noteId);
     socket.data.grants.delete(noteId);
     void socket.leave(roomName(noteId));
     setPresence(socket.id, noteId, null);
-    socket.emit("note:locked", { noteId, reason } satisfies LockedEvent);
+    socket.emit("note:locked", { noteId, reason, change } satisfies LockedEvent);
   }
 
   /** Sends one connection out of a note: the admin removed this person. */
@@ -393,7 +395,7 @@ export function attachSocketServer(httpServer: HttpServer) {
           socket.data.access.delete(noteId);
           socket.data.grants.delete(noteId);
           await socket.leave(roomName(noteId));
-          return reply({ ok: true, status: "locked" });
+          return reply({ ok: true, status: "locked", change: await passwordChangeInfo(noteId).catch(() => null) });
         }
         await grantAccess(socket, noteId, result.issuedAt);
         reply({ ok: true, status: "open", note: result.note });
@@ -463,12 +465,11 @@ export function attachSocketServer(httpServer: HttpServer) {
           return reply({ ok: false, error: "Choose a time between 1 minute and 30 days." });
         }
         try {
-          const result = await setNotePassword(noteId, password, relockMinutes, { secret: input.secret });
+          const me = presence.get(noteId)?.get(socket.id) ?? null;
+          const result = await setNotePassword(noteId, password, relockMinutes, { secret: input.secret, by: me });
           // A new password: others must unlock (and opt in to notifications) again.
-          if (result.passwordChanged) {
-            const me = presence.get(noteId)?.get(socket.id);
-            await clearSubscriptions(noteId, me?.id);
-          }
+          if (result.passwordChanged) await clearSubscriptions(noteId, me?.id);
+          const change = result.passwordChanged && !clearing ? await passwordChangeInfo(noteId) : null;
           // The person changing it stays in, with a fresh unlock.
           socket.data.grants.set(noteId, clearing ? null : result.issuedAt);
           await scheduleExpiry(socket, noteId);
@@ -477,7 +478,7 @@ export function attachSocketServer(httpServer: HttpServer) {
               clearTimer(other, noteId);
               other.data.grants.set(noteId, null);
             } else if (result.passwordChanged) {
-              revoke(other, noteId, "password-set"); // new password: everyone else unlocks again
+              revoke(other, noteId, "password-set", change); // new password: everyone else unlocks again
             } else {
               await scheduleExpiry(other, noteId); // same password, new re-lock time
             }
@@ -508,11 +509,25 @@ export function attachSocketServer(httpServer: HttpServer) {
       }
     });
 
+    // The owner makes a fresh recovery code (the old one stops working).
+    socket.on("note:new-recovery-code", async (input: { noteId?: unknown; secret?: unknown }, ack: unknown) => {
+      const reply = safeAck<object>(ack);
+      if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      try {
+        reply({ ok: true, recoveryCode: await newNoteRecoveryCode(input.noteId, input.secret) });
+      } catch (error) {
+        if (error instanceof PasswordOwnerError || error instanceof NoteInputError) return reply({ ok: false, error: error.message });
+        console.error("note:new-recovery-code failed", error);
+        reply({ ok: false, error: "Couldn’t make a new code." });
+      }
+    });
+
     // "Forgot password?": a new password with the recovery code, or from the device that set it.
     socket.on(
       "note:recover",
-      async (input: { noteId?: unknown; code?: unknown; secret?: unknown; password?: unknown; userId?: unknown }, ack: unknown) => {
+      async (input: { noteId?: unknown; code?: unknown; secret?: unknown; password?: unknown; userId?: unknown; user?: unknown }, ack: unknown) => {
         const reply = safeAck<RecoverResult>(ack);
+        const by = cleanUser(input?.user);
         const noteId = input?.noteId;
         const password = validatePassword(input?.password);
         if (!isValidNoteId(noteId)) return reply({ ok: false, error: "Invalid note" });
@@ -522,7 +537,7 @@ export function attachSocketServer(httpServer: HttpServer) {
         }
         if (await isRemoved(noteId, input.userId)) return reply({ ok: false, error: "The site admin removed you from this note." });
         try {
-          const result = await recoverNote(noteId, { code: input.code, secret: input.secret }, password);
+          const result = await recoverNote(noteId, { code: input.code, secret: input.secret }, password, by ? shownUser(by) : null);
           if (!result) {
             return reply({
               ok: false,
@@ -532,9 +547,26 @@ export function attachSocketServer(httpServer: HttpServer) {
             });
           }
           await grantAccess(socket, noteId, result.issuedAt);
-          await clearSubscriptions(noteId, typeof input.userId === "string" ? input.userId : undefined);
-          for (const other of await othersInRoom(noteId, socket)) revoke(other, noteId, "password-set");
-          reply({ ok: true, token: result.token, note: result.note, recoveryCode: result.recoveryCode });
+          // The owner keeps their notifications (and is told below); everyone else opts in again.
+          await clearSubscriptions(noteId, [typeof input.userId === "string" ? input.userId : null, result.ownerId]);
+          const change = await passwordChangeInfo(noteId);
+          for (const other of await othersInRoom(noteId, socket)) revoke(other, noteId, "password-set", change);
+          reply({ ok: true, token: result.token, note: result.note, byOwner: result.byOwner, ...(result.recoveryCode ? { recoveryCode: result.recoveryCode } : {}) });
+          if (!result.byOwner && result.ownerId) {
+            const base = (process.env.PUBLIC_URL ?? "").replace(/\/+$/, "");
+            void sendPush(
+              noteId,
+              new Set(),
+              {
+                title: `Password reset · ${await noteLabel(noteId)}`,
+                body: `${change?.by ?? "Someone"} reset the password with the recovery code`,
+                tag: `lock:${noteId}`,
+                url: `${base}/${noteId}`,
+                topic: `lock-${noteId}`.slice(0, 32),
+              },
+              new Set([result.ownerId]),
+            ).catch(() => {});
+          }
         } catch (error) {
           console.error("note:recover failed", error);
           reply({ ok: false, error: "Couldn’t reset the password. Try again." });
@@ -561,7 +593,7 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         if (!isValidFileId(input.fileId)) return reply({ ok: false, error: "File not found" });
         try {
-          await deleteFile(input.noteId, input.fileId, { secret: input.secret });
+          await deleteFile(input.noteId, input.fileId, { secret: input.secret, by: presence.get(input.noteId)?.get(socket.id) ?? null });
           reply({ ok: true });
         } catch (error) {
           if (!(error instanceof FileError)) console.error("note:file-delete failed", error);
@@ -679,17 +711,17 @@ export function attachSocketServer(httpServer: HttpServer) {
           const fileCount = attachments.length;
           const mentioned = new Set((message.mentions ?? []).map((user) => user.id));
           if (mentioned.size) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned you`, { only: mentioned, messageId: message.id });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned you`, { only: mentioned, messageId: message.id, reason: "mention" });
           }
           // Whoever was replied to hears "replied to you" (unless they were @mentioned already).
           const repliedTo = message.replyTo?.author.id;
           if (repliedTo && repliedTo !== author.id && !mentioned.has(repliedTo)) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} replied to you`, { only: new Set([repliedTo]), messageId: message.id });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} replied to you`, { only: new Set([repliedTo]), messageId: message.id, reason: "mention" });
             mentioned.add(repliedTo);
           }
           // @everyone: everybody else in the note hears "mentioned everyone".
           if (message.mentionsAll) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned everyone`, { skip: mentioned, messageId: message.id });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned everyone`, { skip: mentioned, messageId: message.id, reason: "mention" });
             return;
           }
           void notifyNote(
@@ -703,7 +735,7 @@ export function attachSocketServer(httpServer: HttpServer) {
               : fileCount
               ? `${author.name} sent ${fileCount === 1 ? "a file" : `${fileCount} files`}`
               : `${author.name} sent a message`,
-            { skip: mentioned, messageId: message.id },
+            { skip: mentioned, messageId: message.id, reason: "message" },
           );
         } catch (error) {
           if (error instanceof ChatError) return reply({ ok: false, error: error.message });
@@ -800,7 +832,7 @@ export function attachSocketServer(httpServer: HttpServer) {
 
     socket.on(
       "note:push-subscribe",
-      async (input: { noteId?: unknown; userId?: unknown; subscription?: unknown }, ack: unknown) => {
+      async (input: { noteId?: unknown; userId?: unknown; subscription?: unknown; prefs?: unknown }, ack: unknown) => {
         const reply = safeAck<object>(ack);
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         const subscription = cleanSubscription(input.subscription);
@@ -809,7 +841,7 @@ export function attachSocketServer(httpServer: HttpServer) {
           return reply({ ok: false, error: "Invalid subscription" });
         }
         try {
-          await addSubscription(input.noteId, userId, subscription);
+          await addSubscription(input.noteId, userId, subscription, cleanNotifyPrefs(input.prefs));
           reply({ ok: true });
           broadcastPresence(input.noteId); // "Notified" shows next to their name for others
         } catch (error) {
@@ -902,7 +934,11 @@ export function attachSocketServer(httpServer: HttpServer) {
     io.to(roomName(event.noteId)).emit("note:file-event", event);
     // Files sent in chat are announced by the chat message instead.
     if (event.type === "added" && !event.viaChat) {
-      void notifyNote(event.noteId, event.uploaderId, "files", `${event.file.uploadedBy ?? "Someone"} shared a file`);
+      void notifyNote(event.noteId, event.uploaderId, "files", `${event.file.uploadedBy ?? "Someone"} shared a file`, { reason: "file" });
+    }
+    // Removals made by someone in the note (not the site admin).
+    if (event.type === "removed" && event.actorId) {
+      void notifyNote(event.noteId, event.actorId, "files", `${event.removedBy ?? "Someone"} removed a file`, { reason: "file" });
     }
   });
 

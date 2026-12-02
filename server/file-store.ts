@@ -242,7 +242,11 @@ export async function saveUpload(input: {
 }
 
 /** Deletes a file. Only its uploader (by private key) may, unless `secret` is "admin" via force. */
-export async function deleteFile(noteId: string, fileId: string, auth: { secret?: unknown; force?: boolean } = {}) {
+export async function deleteFile(
+  noteId: string,
+  fileId: string,
+  auth: { secret?: unknown; force?: boolean; by?: { id: string; name: string } | null } = {},
+) {
   return withLock(noteId, async () => {
     const files = await loadManifest(noteId);
     const file = files.find((entry) => entry.id === fileId);
@@ -254,7 +258,7 @@ export async function deleteFile(noteId: string, fileId: string, auth: { secret?
       fs.rm(blobPath(fileId), { force: true }),
       fs.rm(metaPath(fileId), { force: true }),
     ]);
-    emit({ noteId, type: "removed", fileId, usage: usageOf(next) });
+    emit({ noteId, type: "removed", fileId, usage: usageOf(next), ...(auth.by ? { removedBy: auth.by.name, actorId: auth.by.id } : {}) });
   });
 }
 

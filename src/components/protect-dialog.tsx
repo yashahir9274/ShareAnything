@@ -162,6 +162,8 @@ export function ProtectDialog({
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   // Locked notes: only the device that set the password may change it. null = still checking.
   const [mine, setMine] = useState<boolean | null>(locked ? null : true);
+  const [hasRecovery, setHasRecovery] = useState(true);
+  const [makingCode, setMakingCode] = useState(false);
 
   useEffect(() => {
     if (!locked) return;
@@ -169,8 +171,10 @@ export function ProtectDialog({
     getSocket()
       .timeout(8000)
       .emitWithAck("note:password-owner", { noteId, secret: getIdentity().secret })
-      .then((result: { ok: boolean; mine?: boolean }) => {
-        if (!cancelled) setMine(result.ok ? Boolean(result.mine) : true);
+      .then((result: { ok: boolean; mine?: boolean; hasRecovery?: boolean }) => {
+        if (cancelled) return;
+        setMine(result.ok ? Boolean(result.mine) : true);
+        setHasRecovery(result.ok ? result.hasRecovery !== false : true);
       })
       .catch(() => {
         if (!cancelled) setMine(true); // can't tell: the server still refuses if it isn't
@@ -219,6 +223,29 @@ export function ProtectDialog({
     const result = await onRemove();
     if (result.error) setError(result.error);
     else onClose();
+  }
+
+  async function makeRecoveryCode() {
+    if (hasRecovery) {
+      const ok = await dialogs.confirm({
+        title: "Make a new recovery code?",
+        message: "The old code stops working.",
+        confirmLabel: "Make new code",
+      });
+      if (!ok) return;
+    }
+    setMakingCode(true);
+    setError("");
+    try {
+      const result = (await getSocket()
+        .timeout(8000)
+        .emitWithAck("note:new-recovery-code", { noteId, secret: getIdentity().secret })) as { ok: boolean; recoveryCode?: string; error?: string };
+      if (result.ok && result.recoveryCode) setRecoveryCode(result.recoveryCode);
+      else setError(result.error ?? "Couldn’t make a new code.");
+    } catch {
+      setError("Couldn’t reach the server. Try again.");
+    }
+    setMakingCode(false);
   }
 
   if (recoveryCode) {
@@ -334,6 +361,25 @@ export function ProtectDialog({
                 : `${describeMinutes(minutes)} after unlocking, everyone — including you — has to enter the password again.`}
           </p>
         </div>
+
+        {locked && mine ? (
+          <div className={`rounded-2xl border px-4 py-3 ${hasRecovery ? "border-line bg-paper" : "border-amber-500/40 bg-amber-500/10"}`}>
+            <p className="text-sm font-medium text-ink">Recovery code</p>
+            <p className="mt-0.5 text-xs leading-5 text-ink-muted">
+              {hasRecovery
+                ? "Lets someone reset the password if it’s forgotten. Lost it? Make a new one."
+                : "Your recovery code was used to reset the password, so it no longer works. Make a new one."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void makeRecoveryCode()}
+              disabled={makingCode}
+              className="mt-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink transition hover:border-ink/20 disabled:opacity-50"
+            >
+              {makingCode ? "Making…" : "New recovery code"}
+            </button>
+          </div>
+        ) : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 

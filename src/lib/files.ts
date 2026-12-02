@@ -36,7 +36,7 @@ export type FilesUsage = {
 export type FileEvent =
   | { noteId: string; type: "added"; file: NoteFile; usage: FilesUsage; uploaderId?: string; viaChat?: boolean }
   | { noteId: string; type: "updated"; file: NoteFile }
-  | { noteId: string; type: "removed"; fileId: string; usage: FilesUsage };
+  | { noteId: string; type: "removed"; fileId: string; usage: FilesUsage; removedBy?: string; actorId?: string };
 
 export const FILE_ID_PATTERN = /^[a-f0-9]{32}$/;
 

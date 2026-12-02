@@ -10,7 +10,7 @@ import { useDialogs } from "@/components/dialogs";
 import type { ChatMessage } from "@/lib/chat";
 import { useIdentity } from "@/lib/identity";
 import { useNotePush } from "@/lib/use-note-push";
-import { askOnceForNotifications, notifyIfAway, pageIsAway, prepareNotifications } from "@/lib/notifications";
+import { askOnceForNotifications, getNotifyPrefs, notifyIfAway, pageIsAway, prepareNotifications } from "@/lib/notifications";
 import { useNoteChat } from "@/lib/use-note-chat";
 import { CheckIcon, LinkIcon, LockIcon, PlusIcon, TypeIcon } from "@/components/icons";
 import { MediaManager } from "@/components/media/media-manager";
@@ -49,6 +49,17 @@ function messageFromHash(): string | null {
 
 export type FocusMessage = { id: string; at: number };
 
+/** "5 min ago", "2 h ago", "3 days ago". */
+function passwordAgo(iso: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
 const DOC_NOTIFY_EVERY_MS = 5 * 60 * 1000;
 
 function NavIcon({ view }: { view: View }) {
@@ -78,7 +89,7 @@ type NotepadProps = {
 export function Notepad({ noteId }: NotepadProps) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const { doc, access, locked, relockMinutes, lockReason, connected, saveState, saveError, unlock, changePassword, recover } =
+  const { doc, access, locked, relockMinutes, lockReason, lockChange, connected, saveState, saveError, unlock, changePassword, recover } =
     useNoteSync(noteId);
 
   const titleText = doc.getText(TITLE_FIELD);
@@ -205,6 +216,8 @@ export function Notepad({ noteId }: NotepadProps) {
       const myId = identityRef.current?.id;
       const mentionedMe = message.mentions?.some((user) => user.id === myId);
       const repliedToMe = message.replyTo?.author.id === myId;
+      // "Mentions and replies only" (the default): other messages just count as unread.
+      if (getNotifyPrefs(noteId).messages === "mentions" && !mentionedMe && !repliedToMe && !message.mentionsAll) return;
       notifyIfAway({
         title: `New message · ${noteLabelRef.current}`,
         body: mentionedMe
@@ -235,7 +248,7 @@ export function Notepad({ noteId }: NotepadProps) {
     (file: NoteFile, viaChat: boolean) => {
       if (viewRef.current !== "files" || pageIsAway()) setNewFiles((n) => n + 1);
       // Files sent in chat are announced by the chat message instead.
-      if (viaChat) return;
+      if (viaChat || !getNotifyPrefs(noteId).files) return;
       notifyIfAway({
         title: `New file · ${noteLabelRef.current}`,
         body: `${file.uploadedBy ?? "Someone"} shared a file`,
@@ -266,7 +279,7 @@ export function Notepad({ noteId }: NotepadProps) {
   useEffect(() => {
     if (access !== "open") return;
     function onUpdate(_update: Uint8Array, origin: unknown) {
-      if (origin !== REMOTE || !pageIsAway()) return;
+      if (origin !== REMOTE || !pageIsAway() || getNotifyPrefs(noteId).messages !== "all") return;
       const now = Date.now();
       if (now - lastDocNotify.current < DOC_NOTIFY_EVERY_MS) return;
       lastDocNotify.current = now;
@@ -341,6 +354,9 @@ export function Notepad({ noteId }: NotepadProps) {
     setNewPasswordDraft("");
     setForgotOpen(false);
     if (result.recoveryCode) setNewRecoveryCode(result.recoveryCode);
+    else if (!result.byOwner) {
+      showNotice("Password reset. The note’s owner has been told, and can make a new recovery code.");
+    }
   }
 
   async function attemptUnlock() {
@@ -404,9 +420,14 @@ export function Notepad({ noteId }: NotepadProps) {
             {lockReason === "expired"
               ? "This note locked again automatically. Enter the password to keep going."
               : lockReason === "password-set"
-                ? "Someone just set a new password. Enter it to keep going."
+                ? `${lockChange?.by ?? "Someone"} just ${lockChange?.how === "reset" ? "reset the password with the recovery code" : "changed the password"}. Ask them for the new one.`
                 : "Enter the password to read or keep writing."}
           </p>
+          {lockChange && lockReason !== "password-set" ? (
+            <p className="mt-2 text-xs leading-5 text-ink-muted">
+              Password {lockChange.how === "reset" ? "reset with the recovery code" : "set"} by {lockChange.by}, {passwordAgo(lockChange.at)}.
+            </p>
+          ) : null}
           {forgotOpen ? (
             <form
               className="mt-6 space-y-3"

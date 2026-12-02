@@ -8,6 +8,8 @@ import {
   enableNotifications,
   runNotificationChecks,
   sendTestNotification,
+  setNotifyPrefs,
+  useNotifyPrefs,
   useNotifyState,
   type NotifyCheck,
   type ServerPushStatus,
@@ -57,6 +59,7 @@ const TIPS = [
  */
 export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: string }) {
   const state = useNotifyState();
+  const prefs = useNotifyPrefs(noteId);
   const { notify } = useDialogs();
   const [open, setOpen] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -164,7 +167,7 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
           </p>
           <p className="mt-1 text-xs leading-5 text-ink-muted">
             {on
-              ? "You’ll hear about new messages, @mentions, replies and files in this note when you’re not looking at it — even with the tab closed."
+              ? "Even with the app closed. Choose what’s worth a notification in this note:"
               : install
                 ? "iPhone and iPad only allow notifications in the Home Screen app. Tap Share (the square with an arrow) → Add to Home Screen, open ShareAnything from that icon, then tap this bell."
               : state === "off"
@@ -174,6 +177,43 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
                 : allowNotificationsHint()}
           </p>
 
+          {on ? (
+            <fieldset className="mt-2.5 space-y-1.5 rounded-xl border border-line bg-paper p-2.5">
+              <legend className="sr-only">Notify me about</legend>
+              {(
+                [
+                  ["mentions", "Mentions and replies only", "When someone @mentions you, @everyone, or replies to you."],
+                  ["all", "Every message", "Every new chat message in this note."],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label key={value} className="flex cursor-pointer gap-2.5 rounded-lg px-1 py-0.5">
+                  <input
+                    type="radio"
+                    name={`notify-messages-${noteId}`}
+                    checked={prefs.messages === value}
+                    onChange={() => setNotifyPrefs(noteId, { ...prefs, messages: value })}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-ink">{label}</span>
+                    <span className="block text-[11px] leading-4 text-ink-muted">{hint}</span>
+                  </span>
+                </label>
+              ))}
+              <label className="flex cursor-pointer gap-2.5 border-t border-line px-1 pt-2">
+                <input
+                  type="checkbox"
+                  checked={prefs.files}
+                  onChange={(event) => setNotifyPrefs(noteId, { ...prefs, files: event.target.checked })}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-ink">Files added or removed</span>
+                  <span className="block text-[11px] leading-4 text-ink-muted">Images, videos and other files in Files.</span>
+                </span>
+              </label>
+            </fieldset>
+          ) : null}
           {state === "off" ? (
             <button
               type="button"

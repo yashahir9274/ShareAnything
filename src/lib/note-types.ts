@@ -47,18 +47,22 @@ export type AckResult<T = object> =
   | ({ ok: true } & T)
   | { ok: false; error: string; resync?: boolean };
 
+/** Who last changed a note's password, and how (shown on the lock screen). */
+export type PasswordChangeInfo = { by: string; at: string; how: "changed" | "reset" };
+
 export type JoinResult =
   | { ok: true; status: "open"; note: NoteSnapshot }
-  | { ok: true; status: "locked" }
+  | { ok: true; status: "locked"; change?: PasswordChangeInfo | null }
   | { ok: false; error: string; unavailable?: boolean; removed?: boolean };
 
 export type UnlockResult = AckResult<{ token: string; note: NoteSnapshot }>;
 
 export type LockStateEvent = { noteId: string; locked: boolean; relockMinutes: number | null };
-export type LockedEvent = { noteId: string; reason?: "password-set" | "expired" };
+export type LockedEvent = { noteId: string; reason?: "password-set" | "expired"; change?: PasswordChangeInfo | null };
 export type SetPasswordResult =
   | { ok: true; token: string; recoveryCode?: string }
   | { ok: false; error: string; notOwner?: boolean };
 /** "Forgot password?": a new password set with the recovery code (or from the owner's device). */
-export type RecoverResult = AckResult<{ token: string; note: NoteSnapshot; recoveryCode: string }>;
+/** recoveryCode only when the note's owner reset it; someone else's reset uses up the code. */
+export type RecoverResult = AckResult<{ token: string; note: NoteSnapshot; recoveryCode?: string; byOwner: boolean }>;
 export type UpdateResult = AckResult;

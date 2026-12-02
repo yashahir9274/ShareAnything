@@ -153,7 +153,29 @@ export function MediaManager({
   const inputRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"grid" | "list">("grid");
+  // Remembered on this device. Phones start with the list (more files fit on screen).
+  const [view, setViewState] = useState<"grid" | "list">("grid");
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("shareanything:files-view");
+    } catch {
+      // ignore
+    }
+    const next = saved === "grid" || saved === "list" ? saved : window.matchMedia("(max-width: 639px)").matches ? "list" : "grid";
+    if (next !== "grid") {
+      const id = window.setTimeout(() => setViewState(next), 0);
+      return () => window.clearTimeout(id);
+    }
+  }, []);
+  const setView = (next: "grid" | "list") => {
+    setViewState(next);
+    try {
+      localStorage.setItem("shareanything:files-view", next);
+    } catch {
+      // ignore
+    }
+  };
   const [dragging, setDragging] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [shareId, setShareId] = useState<string | null>(null);
@@ -303,19 +325,51 @@ export function MediaManager({
       />
 
       {/* Header */}
-      <div className="shrink-0 space-y-3 border-b border-line/80 px-4 py-3 sm:px-6 sm:py-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
+      <div className="shrink-0 space-y-2 border-b border-line/80 px-3 py-2.5 sm:space-y-3 sm:px-6 sm:py-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          {/* Phones: no title or description, so the files get the room. */}
+          <div className="sr-only min-w-0 sm:not-sr-only">
             <h2 className="font-display text-2xl tracking-tight text-ink sm:text-3xl">Files</h2>
             <p className="text-xs text-ink-muted sm:text-sm">
               Code, images, videos, documents — anything. Every file gets its own share link.
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search files"
+            aria-label="Search files"
+            className="h-9 min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 text-sm text-ink outline-none transition focus:border-accent sm:hidden"
+          />
+          <div className="flex shrink-0 gap-1.5 sm:gap-2">
+            <div className="flex rounded-full bg-surface p-0.5 ring-1 ring-line sm:hidden">
+              {(["grid", "list"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setView(mode)}
+                  aria-pressed={view === mode}
+                  aria-label={mode === "grid" ? "Grid" : "List"}
+                  title={mode === "grid" ? "Grid" : "List"}
+                  className={`grid h-8 w-8 place-items-center rounded-full transition ${view === mode ? "bg-strong text-on-strong" : "text-ink-muted hover:text-ink"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                    {mode === "grid" ? (
+                      <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+                    ) : (
+                      <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+                    )}
+                  </svg>
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => setSnippetOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-sm font-medium text-ink transition hover:border-ink/20"
+              aria-label="New snippet"
+              title="New code snippet"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink transition hover:border-ink/20 sm:h-10 sm:px-3.5"
             >
               <span className="font-mono text-xs">{"</>"}</span>
               <span className="hidden sm:inline">New snippet</span>
@@ -323,12 +377,13 @@ export function MediaManager({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:brightness-105"
+              aria-label="Upload"
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold text-white transition hover:brightness-105 sm:h-10 sm:px-4"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                 <path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14" />
               </svg>
-              Upload
+              <span className="hidden min-[400px]:inline">Upload</span>
             </button>
           </div>
         </div>
@@ -349,7 +404,7 @@ export function MediaManager({
               </button>
             ))}
           </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="hidden w-full items-center gap-2 sm:flex sm:w-auto">
             <input
               type="search"
               value={query}
@@ -455,7 +510,7 @@ export function MediaManager({
                   }}
                   className="group relative block w-full cursor-pointer overflow-hidden rounded-2xl border border-line bg-surface text-left transition hover:border-ink/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  <div className="relative aspect-[4/3] overflow-hidden">
+                  <div className="relative aspect-[16/10] overflow-hidden sm:aspect-[4/3]">
                     <FileThumb file={file} />
                     <span className="hover-reveal hover-overlay pointer-events-none absolute inset-0 flex items-center justify-center pb-8">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-md">
@@ -466,7 +521,7 @@ export function MediaManager({
                       </span>
                     </span>
                   </div>
-                  <div className="px-3 py-2.5">
+                  <div className="px-2.5 py-2 sm:px-3 sm:py-2.5">
                     <p className="truncate text-sm font-medium text-ink" title={file.name}>
                       {file.name}
                     </p>
@@ -476,7 +531,7 @@ export function MediaManager({
                     </p>
                   </div>
                   {/* One row along the bottom of the thumbnail, shown on hover (always on touch screens). */}
-                  <div className="hover-reveal absolute inset-x-0 top-0 flex aspect-[4/3] flex-wrap content-end items-end justify-center gap-1 bg-gradient-to-t from-black/55 via-transparent to-transparent p-2">
+                  <div className="hover-reveal absolute inset-x-0 top-0 flex aspect-[16/10] flex-wrap sm:aspect-[4/3] content-end items-end justify-center gap-1 bg-gradient-to-t from-black/55 via-transparent to-transparent p-2">
                     {actionsFor(file, false, true)}
                   </div>
                 </div>

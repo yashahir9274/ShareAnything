@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { DEFAULT_NOTIFY_PREFS, cleanNotifyPrefs, type NotifyPrefs } from "@/lib/push-types";
 
 /**
  * Browser notifications. They never include message text — only who did what.
@@ -502,4 +503,49 @@ export async function runNotificationChecks(
     add("Last delivery", "bad", explainFailure(service, last.status, last.error));
   }
   return checks;
+}
+
+// ---- what to be notified about, per note (this device) ----
+
+const PREFS_KEY = (noteId: string) => `shareanything:notify-prefs:${noteId}`;
+const PREFS_CHANGE = "shareanything:notify-prefs-change";
+const prefsCache = new Map<string, { raw: string | null; value: NotifyPrefs }>();
+
+export function getNotifyPrefs(noteId: string): NotifyPrefs {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(PREFS_KEY(noteId));
+  } catch {
+    // ignore
+  }
+  const cached = prefsCache.get(noteId);
+  if (cached && cached.raw === raw) return cached.value;
+  let value = DEFAULT_NOTIFY_PREFS;
+  try {
+    value = (raw && cleanNotifyPrefs(JSON.parse(raw))) || DEFAULT_NOTIFY_PREFS;
+  } catch {
+    // keep the default
+  }
+  prefsCache.set(noteId, { raw, value });
+  return value;
+}
+
+export function setNotifyPrefs(noteId: string, prefs: NotifyPrefs) {
+  try {
+    localStorage.setItem(PREFS_KEY(noteId), JSON.stringify(prefs));
+  } catch {
+    // ignore
+  }
+  window.dispatchEvent(new Event(PREFS_CHANGE));
+}
+
+export function useNotifyPrefs(noteId: string): NotifyPrefs {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener(PREFS_CHANGE, onChange);
+      return () => window.removeEventListener(PREFS_CHANGE, onChange);
+    },
+    () => getNotifyPrefs(noteId),
+    () => DEFAULT_NOTIFY_PREFS,
+  );
 }

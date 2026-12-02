@@ -137,11 +137,21 @@ async function handleRaw(req: IncomingMessage, res: ServerResponse, fileId: stri
     "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", file.name),
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "public, max-age=3600",
+    // A file's bytes never change under its id: browsers revalidate with a tiny 304 instead of downloading again.
+    ETag: `"${fileId}-${size}${download ? "-d" : ""}"`,
+    "Last-Modified": new Date(file.createdAt).toUTCString(),
     "Accept-Ranges": "bytes",
     "Cross-Origin-Resource-Policy": "same-site",
   };
   // Block scripts if someone opens e.g. an SVG directly. (PDF viewers need to run, so skip it there.)
   if (file.kind !== "pdf") headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+  const etag = headers.ETag;
+  const ifNoneMatch = String(req.headers["if-none-match"] ?? "");
+  if (ifNoneMatch && ifNoneMatch.split(/\s*,\s*/).some((tag) => tag === etag || tag === `W/${etag}` || tag === "*")) {
+    res.writeHead(304, { ETag: etag, "Cache-Control": headers["Cache-Control"], "Last-Modified": headers["Last-Modified"] });
+    return res.end();
+  }
 
   const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
   if (range && (range[1] || range[2]) && size > 0) {

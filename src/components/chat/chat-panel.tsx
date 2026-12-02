@@ -33,7 +33,7 @@ import {
   ReactionChips,
   ReplyQuote,
   ReplyingTo,
-  TypingIndicator,
+  TypingBubble,
   useCanHover,
   type MessageMenuItem,
 } from "./message-extras";
@@ -895,6 +895,8 @@ export function ChatPanel({
             })}
           </ul>
         )}
+        {/* Who's typing: shown in the chat, where the next message will appear. */}
+        {loaded ? <TypingBubble users={typing} /> : null}
       </div>
 
       {!atBottom ? (
@@ -914,13 +916,13 @@ export function ChatPanel({
 
       {/* Typing + composer */}
       <div className="shrink-0 border-t border-line/80 px-3 pb-3 pt-1.5 sm:px-5">
-        <div className="flex h-7 items-center px-1">
-          {typing.length || !awayHint ? (
-            <TypingIndicator users={typing} />
-          ) : (
+        {awayHint ? (
+          <div className="flex h-7 items-center px-1">
             <span className="truncate text-[11px] text-ink-muted animate-fade-up">{awayHint}</span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="h-1.5" aria-hidden />
+        )}
         {identity && !identity.named ? (
           <form
             className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 sm:flex-row sm:items-center"

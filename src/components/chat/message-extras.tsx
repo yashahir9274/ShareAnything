@@ -324,8 +324,9 @@ export function shortName(name: string, max = 14) {
 }
 
 /** Who's typing: their avatar(s), bouncing dots and (shortened) names. */
-export function TypingIndicator({ users }: { users: ChatUser[] }) {
-  if (!users.length) return <span className="sr-only" aria-live="polite" />;
+/** "Riya is typing" as a chat bubble at the end of the messages (like a message on its way). */
+export function TypingBubble({ users }: { users: ChatUser[] }) {
+  if (!users.length) return null;
   const names = users.map((user) => shortName(user.name));
   const label =
     users.length === 1
@@ -333,34 +334,28 @@ export function TypingIndicator({ users }: { users: ChatUser[] }) {
       : users.length === 2
         ? `${names[0]} and ${names[1]} are typing`
         : `${names[0]}, ${names[1]} +${users.length - 2} are typing`;
-  const full =
-    users.length === 1 ? `${users[0].name} is typing` : `${users.map((u) => u.name).join(", ")} are typing`;
   return (
-    <span className="inline-flex max-w-full items-center gap-2 animate-fade-up" title={full}>
-      <span className="flex shrink-0 -space-x-1.5">
+    <div className="mt-3 flex items-end gap-2.5 animate-fade-up" data-typing-bubble>
+      <span className="flex shrink-0 -space-x-2" aria-hidden>
         {users.slice(0, 3).map((user) => (
           <span
             key={user.id}
-            className="flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold text-white ring-2 ring-paper-elevated"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white ring-2 ring-paper-elevated"
             style={{ backgroundColor: user.color }}
-            aria-hidden
           >
-            {user.name.trim().slice(0, 1).toUpperCase()}
+            {user.name.trim().slice(0, 2).toUpperCase()}
           </span>
         ))}
       </span>
-      <span className="flex shrink-0 items-center gap-[3px] rounded-full border border-line bg-surface px-2 py-1.5" aria-hidden>
-        <span className="typing-dot" />
-        <span className="typing-dot" />
-        <span className="typing-dot" />
+      <span className="min-w-0">
+        <span className="flex w-fit items-center gap-[4px] rounded-2xl rounded-bl-md border border-line bg-surface px-3.5 py-3" aria-hidden>
+          <span className="typing-dot" />
+          <span className="typing-dot" />
+          <span className="typing-dot" />
+        </span>
+        <span className="mt-1 block truncate text-[11px] text-ink-muted">{label}</span>
       </span>
-      <span className="truncate text-[11px] text-ink-muted" aria-hidden>
-        <span className="font-semibold text-ink">{label.replace(/ (is|are) typing$/, "")}</span>
-        {users.length === 1 ? " is typing" : " are typing"}
-      </span>
-      <span className="sr-only" aria-live="polite">
-        {full}
-      </span>
-    </span>
+    </div>
   );
 }
+

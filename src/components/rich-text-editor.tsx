@@ -595,6 +595,39 @@ async function insertMediaFiles(
   }
 }
 
+/**
+ * Images pasted from web pages, Word or Google Docs often arrive as base64 "data:" URLs, which
+ * would be stored inside the note itself (bloating it and every sync). Upload each one as a
+ * real file and point the image at it instead.
+ */
+const uploadingEmbedded = new Set<string>();
+async function uploadEmbeddedImages(view: EditorView, uploadMedia: UploadFn, notify: Notify) {
+  const found: string[] = [];
+  view.state.doc.descendants((node) => {
+    const src = node.type.name === "image" ? String(node.attrs.src ?? "") : "";
+    if (src.startsWith("data:image/") && !uploadingEmbedded.has(src) && !found.includes(src)) found.push(src);
+  });
+  for (const dataUrl of found) {
+    uploadingEmbedded.add(dataUrl);
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "").slice(0, 5) || "png";
+      const src = await uploadMedia(new File([blob], `pasted-image.${ext}`, { type: blob.type || "image/png" }));
+      if (view.isDestroyed) return;
+      // The document may have changed while uploading: find every copy of this image now.
+      const tr = view.state.tr;
+      view.state.doc.descendants((node, pos) => {
+        if (node.type.name === "image" && node.attrs.src === dataUrl) tr.setNodeMarkup(pos, undefined, { ...node.attrs, src });
+      });
+      if (tr.docChanged) view.dispatch(tr);
+    } catch (error) {
+      notify(uploadErrorMessage(new File([], "pasted image"), error), "error");
+    } finally {
+      uploadingEmbedded.delete(dataUrl);
+    }
+  }
+}
+
 function countStats(editor: Editor): EditorStats {
   const text = editor.getText({ blockSeparator: "\n" }).trim();
   return {
@@ -659,7 +692,13 @@ export function RichTextEditor({
             )
             .map((item) => item.getAsFile())
             .filter((file): file is File => Boolean(file));
-          if (!files.length) return false;
+          if (!files.length) {
+            // Rich content with embedded images: paste normally, then move the images to Files.
+            if (event.clipboardData?.getData("text/html").includes("data:image/")) {
+              window.setTimeout(() => void uploadEmbeddedImages(view, uploadRef.current, notifyRef.current), 0);
+            }
+            return false;
+          }
           event.preventDefault();
           void insertMediaFiles(view, files, uploadRef.current, notifyRef.current);
           return true;

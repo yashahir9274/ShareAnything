@@ -23,6 +23,7 @@ import {
   PasswordOwnerError,
   passwordOwnership,
   passwordChangeInfo,
+  passwordOwnerKey,
   newNoteRecoveryCode,
   recoverNote,
   unlockNote,
@@ -67,7 +68,22 @@ import {
   type PresenceList,
   type TypingEvent,
 } from "../src/lib/chat";
-import { ChatError, addMessage, deleteForEveryone, editMessage, recentMessages, toggleReaction } from "./chat-store";
+import { ChatError, addMessage, deleteForEveryone, editMessage, getMessage, recentMessages, removeGroupMessages, toggleReaction, visibleMessages } from "./chat-store";
+import {
+  ChatMetaError,
+  bindPerson,
+  chatSettings,
+  createGroup,
+  deleteGroup,
+  groupMemberIds,
+  groupsFor,
+  isNoteOwner,
+  leaveGroup,
+  noteCreatedBy,
+  setChatSettings,
+  updateGroup,
+  visibilityFor,
+} from "./chat-meta";
 
 type SocketData = {
   access: Set<string>;
@@ -77,6 +93,8 @@ type SocketData = {
   timers: Map<string, NodeJS.Timeout>;
   /** Notes this connection is looking at right now, and which tab (chat / files / document). */
   looking: Map<string, string>;
+  /** Per note: the chat id this connection proved it owns (its device key matched). Groups use it. */
+  chatIds: Map<string, string>;
 };
 
 /** setTimeout can't wait longer than ~24.8 days; longer waits re-check when they fire. */
@@ -158,7 +176,10 @@ export function attachSocketServer(httpServer: HttpServer) {
       if (!current || at > current.lastSeen) people.set(user.id, { user, lastSeen: at });
     };
     for (const entry of await seenPeople(noteId)) note(entry.user, Date.parse(entry.lastSeen));
-    for (const message of await recentMessages(noteId).catch(() => [])) note(message.author, Date.parse(message.createdAt));
+    // Main chat only: being active in a private group isn't shown to everyone.
+    for (const message of await recentMessages(noteId).catch(() => [])) {
+      if (!message.groupId) note(message.author, Date.parse(message.createdAt));
+    }
     const notified = await subscribedUserIds(noteId).catch(() => new Set<string>());
     // People the admin removed don't show up as "away".
     for (const id of await removedIds(noteId).catch(() => new Set<string>())) people.delete(id);
@@ -348,12 +369,52 @@ export function attachSocketServer(httpServer: HttpServer) {
       .filter((socket): socket is AppSocket => Boolean(socket));
   }
 
+  // ---- chat delivery: the main chat goes to everyone in the note, a group only to its members ----
+
+  /** Sends a chat event. With a groupId, only to connections that proved they're a member. */
+  async function emitChat(noteId: string, event: string, payload: object, groupId?: string, exceptSocketId?: string) {
+    if (!groupId) {
+      io.to(roomName(noteId)).emit(event, payload);
+      return;
+    }
+    const members = await groupMemberIds(noteId, groupId);
+    if (!members) return;
+    for (const remote of await io.in(roomName(noteId)).fetchSockets()) {
+      if (remote.id === exceptSocketId) continue;
+      const socket = realSocket(remote.id);
+      const id = socket?.data.chatIds?.get(noteId);
+      if (socket && id && members.has(id)) socket.emit(event, payload);
+    }
+  }
+
+  /** May this connection see (and so react to / edit / delete) this message? */
+  async function canUseMessage(socket: AppSocket, noteId: string, messageId: unknown) {
+    const message = await getMessage(noteId, messageId);
+    if (!message) return true; // the store explains what's wrong
+    if (!message.groupId) return true;
+    const id = socket.data.chatIds.get(noteId);
+    const members = await groupMemberIds(noteId, message.groupId);
+    return Boolean(id && members?.has(id));
+  }
+
+  /** Tells these people their group list changed (they get only the groups they're in). */
+  async function refreshGroups(noteId: string, userIds: string[], deletedGroup?: string) {
+    const wanted = new Set(userIds);
+    for (const remote of await io.in(roomName(noteId)).fetchSockets()) {
+      const socket = realSocket(remote.id);
+      const id = socket?.data.chatIds?.get(noteId);
+      if (!socket || !id || !wanted.has(id)) continue;
+      socket.emit("note:chat-groups", { noteId, groups: await groupsFor(noteId, id), ...(deletedGroup ? { deletedGroup } : {}) });
+    }
+  }
+
   io.on("connection", (rawSocket) => {
     const socket = rawSocket as AppSocket;
     socket.data.access = new Set();
     socket.data.grants = new Map();
     socket.data.timers = new Map();
     socket.data.looking = new Map();
+    socket.data.chatIds = new Map();
     // Only trust X-Forwarded-For behind your own reverse proxy (TRUST_PROXY=1); otherwise
     // anyone could send a fake one to dodge the unlock rate limit.
     const forwarded =
@@ -372,7 +433,7 @@ export function attachSocketServer(httpServer: HttpServer) {
       reply({ ok: true, name });
     });
 
-    socket.on("note:join", async (input: { noteId?: unknown; token?: unknown; userId?: unknown }, ack: unknown) => {
+    socket.on("note:join", async (input: { noteId?: unknown; token?: unknown; userId?: unknown; secret?: unknown }, ack: unknown) => {
       const reply = safeAck<JoinResult>(ack);
       const noteId = input?.noteId;
       if (!isValidNoteId(noteId)) return reply({ ok: false, error: "Invalid note id" });
@@ -389,6 +450,8 @@ export function attachSocketServer(httpServer: HttpServer) {
         });
       }
       try {
+        // Whoever opens a brand-new note first becomes its owner (they can change chat settings).
+        if (!(await adminNoteSummary(noteId))) await noteCreatedBy(noteId, input.secret, input.userId);
         const result = await openNote(noteId, input.token);
         if (result.status === "locked") {
           clearTimer(socket, noteId);
@@ -632,11 +695,30 @@ export function attachSocketServer(httpServer: HttpServer) {
       setPresence(socket.id, noteId, shownUser(user));
     });
 
-    socket.on("note:chat-history", async (input: { noteId?: unknown }, ack: unknown) => {
+    socket.on("note:chat-history", async (input: { noteId?: unknown; userId?: unknown; secret?: unknown }, ack: unknown) => {
       const reply = safeAck<object>(ack);
       if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      const noteId = input.noteId;
       try {
-        reply({ ok: true, messages: await recentMessages(input.noteId) });
+        // Prove who you are (your id is tied to your device the first time): needed for groups.
+        let viewer: { id: string; firstSeen: string } | null = null;
+        let idTaken = false;
+        if (typeof input.userId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(input.userId)) {
+          const bound = await bindPerson(noteId, input.userId, input.secret);
+          if (bound) {
+            viewer = { id: input.userId, firstSeen: bound.firstSeen };
+            socket.data.chatIds.set(noteId, input.userId);
+          } else idTaken = true;
+        }
+        const canSee = await visibilityFor(noteId, viewer);
+        reply({
+          ok: true,
+          messages: await visibleMessages(noteId, canSee),
+          groups: await groupsFor(noteId, viewer?.id ?? null),
+          settings: await chatSettings(noteId),
+          owner: await isNoteOwner(noteId, input.secret, await passwordOwnerKey(noteId)),
+          ...(idTaken ? { idTaken: true } : {}),
+        });
       } catch (error) {
         console.error("note:chat-history failed", error);
         reply({ ok: false, error: "Couldn’t load messages" });
@@ -655,6 +737,7 @@ export function attachSocketServer(httpServer: HttpServer) {
           replyTo?: unknown;
           secret?: unknown;
           gif?: unknown;
+          groupId?: unknown;
         },
         ack: unknown,
       ) => {
@@ -662,6 +745,16 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         const author = cleanUser(input.user);
         if (!author) return reply({ ok: false, error: "Set your name first" });
+        // A group message: only its members, as the person they proved to be.
+        let groupMembers: Set<string> | null = null;
+        const groupId = typeof input.groupId === "string" && input.groupId ? input.groupId : null;
+        if (groupId) {
+          groupMembers = await groupMemberIds(input.noteId, groupId);
+          if (!groupMembers) return reply({ ok: false, error: "That group no longer exists." });
+          if (socket.data.chatIds.get(input.noteId) !== author.id || !groupMembers.has(author.id)) {
+            return reply({ ok: false, error: "You’re not in that group." });
+          }
+        }
         if (await isRemoved(input.noteId, author.id)) {
           kickSocket(socket, input.noteId);
           return reply({ ok: false, error: "The site admin removed you from this note." });
@@ -701,27 +794,27 @@ export function attachSocketServer(httpServer: HttpServer) {
             input.replyTo,
             input.secret,
             input.gif === undefined ? null : cleanGif(input.gif),
+            groupId,
           );
-          io.to(roomName(input.noteId)).emit("note:chat-message", {
-            noteId: input.noteId,
-            message,
-          } satisfies { noteId: string; message: ChatMessage });
+          await emitChat(input.noteId, "note:chat-message", { noteId: input.noteId, message } satisfies { noteId: string; message: ChatMessage }, message.groupId);
           reply({ ok: true, message });
           // Never the text — only who sent something. People who were @mentioned are told so.
+          // In a group, only its members hear about it.
           const fileCount = attachments.length;
-          const mentioned = new Set((message.mentions ?? []).map((user) => user.id));
+          const inGroup = (ids: Set<string>) => (groupMembers ? new Set([...ids].filter((id) => groupMembers!.has(id))) : ids);
+          const mentioned = inGroup(new Set((message.mentions ?? []).map((user) => user.id)));
           if (mentioned.size) {
             void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned you`, { only: mentioned, messageId: message.id, reason: "mention" });
           }
           // Whoever was replied to hears "replied to you" (unless they were @mentioned already).
           const repliedTo = message.replyTo?.author.id;
-          if (repliedTo && repliedTo !== author.id && !mentioned.has(repliedTo)) {
+          if (repliedTo && repliedTo !== author.id && !mentioned.has(repliedTo) && (!groupMembers || groupMembers.has(repliedTo))) {
             void notifyNote(input.noteId, author.id, "chat", `${author.name} replied to you`, { only: new Set([repliedTo]), messageId: message.id, reason: "mention" });
             mentioned.add(repliedTo);
           }
           // @everyone: everybody else in the note hears "mentioned everyone".
           if (message.mentionsAll) {
-            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned everyone`, { skip: mentioned, messageId: message.id, reason: "mention" });
+            void notifyNote(input.noteId, author.id, "chat", `${author.name} mentioned everyone`, { skip: mentioned, messageId: message.id, reason: "mention", ...(groupMembers ? { only: groupMembers } : {}) });
             return;
           }
           void notifyNote(
@@ -735,7 +828,7 @@ export function attachSocketServer(httpServer: HttpServer) {
               : fileCount
               ? `${author.name} sent ${fileCount === 1 ? "a file" : `${fileCount} files`}`
               : `${author.name} sent a message`,
-            { skip: mentioned, messageId: message.id, reason: "message" },
+            { skip: mentioned, messageId: message.id, reason: "message", ...(groupMembers ? { only: groupMembers } : {}) },
           );
         } catch (error) {
           if (error instanceof ChatError) return reply({ ok: false, error: error.message });
@@ -754,8 +847,9 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!user) return reply({ ok: false, error: "Set your name first" });
         if (!allowReact(socket.id)) return reply({ ok: false, error: "Slow down a little" });
         try {
+          if (!(await canUseMessage(socket, input.noteId, input.messageId))) return reply({ ok: false, error: "That message is no longer available" });
           const message = await toggleReaction(input.noteId, input.messageId, input.emoji, user);
-          io.to(roomName(input.noteId)).emit("note:chat-update", { noteId: input.noteId, message });
+          await emitChat(input.noteId, "note:chat-update", { noteId: input.noteId, message }, message.groupId);
           reply({ ok: true, message });
         } catch (error) {
           if (error instanceof ChatError) return reply({ ok: false, error: error.message });
@@ -777,8 +871,9 @@ export function attachSocketServer(httpServer: HttpServer) {
         try {
           const blockedEdit = typeof input.text === "string" ? findBlocked(input.text) : null;
           if (blockedEdit) return reply({ ok: false, error: blockedMessage(blockedEdit) });
+          if (!(await canUseMessage(socket, input.noteId, input.messageId))) return reply({ ok: false, error: "That message is no longer available" });
           const changed = await editMessage(input.noteId, input.messageId, input.secret, input.text, input.mentions);
-          for (const message of changed) io.to(roomName(input.noteId)).emit("note:chat-update", { noteId: input.noteId, message });
+          for (const message of changed) await emitChat(input.noteId, "note:chat-update", { noteId: input.noteId, message }, message.groupId);
           reply({ ok: true, message: changed[0] });
         } catch (error) {
           if (error instanceof ChatError) return reply({ ok: false, error: error.message });
@@ -795,8 +890,9 @@ export function attachSocketServer(httpServer: HttpServer) {
         if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
         if (!allowSend(socket.id)) return reply({ ok: false, error: "Slow down a little" });
         try {
+          if (!(await canUseMessage(socket, input.noteId, input.messageId))) return reply({ ok: false, error: "That message is no longer available" });
           const changed = await deleteForEveryone(input.noteId, input.messageId, input.secret);
-          for (const message of changed) io.to(roomName(input.noteId)).emit("note:chat-update", { noteId: input.noteId, message });
+          for (const message of changed) await emitChat(input.noteId, "note:chat-update", { noteId: input.noteId, message }, message.groupId);
           reply({ ok: true, message: changed[0] });
         } catch (error) {
           if (error instanceof ChatError) return reply({ ok: false, error: error.message });
@@ -806,12 +902,92 @@ export function attachSocketServer(httpServer: HttpServer) {
       },
     );
 
-    socket.on("note:typing", (input: { noteId?: unknown; user?: unknown }) => {
+    socket.on("note:typing", async (input: { noteId?: unknown; user?: unknown; groupId?: unknown }) => {
       if (!hasAccess(socket, input?.noteId)) return;
       const user = cleanUser(input.user);
       if (!user) return;
-      socket.to(roomName(input.noteId)).emit("note:typing", { noteId: input.noteId, user: shownUser(user) } satisfies TypingEvent);
+      const groupId = typeof input.groupId === "string" && input.groupId ? input.groupId : undefined;
+      if (!groupId) {
+        socket.to(roomName(input.noteId)).emit("note:typing", { noteId: input.noteId, user: shownUser(user) } satisfies TypingEvent);
+        return;
+      }
+      if (socket.data.chatIds.get(input.noteId) !== user.id) return;
+      await emitChat(input.noteId, "note:typing", { noteId: input.noteId, user: shownUser(user), groupId } satisfies TypingEvent, groupId, socket.id);
     });
+
+    // ---- chat settings (the note's owner) ----
+    socket.on("note:chat-settings", async (input: { noteId?: unknown; secret?: unknown; settings?: unknown }, ack: unknown) => {
+      const reply = safeAck<object>(ack);
+      if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      const noteId = input.noteId;
+      const raw = input.settings as { historyForNewcomers?: unknown } | undefined;
+      if (typeof raw?.historyForNewcomers !== "boolean") return reply({ ok: false, error: "Invalid settings" });
+      const ownerKey = await passwordOwnerKey(noteId);
+      if (!(await isNoteOwner(noteId, input.secret, ownerKey))) {
+        return reply({ ok: false, error: "Only the note’s owner can change chat settings." });
+      }
+      const settings = await setChatSettings(noteId, { historyForNewcomers: raw.historyForNewcomers }, input.secret, ownerKey);
+      io.to(roomName(noteId)).emit("note:chat-settings", { noteId, settings });
+      reply({ ok: true, settings });
+    });
+
+    // ---- private groups ----
+    async function groupAction(
+      input: { noteId?: unknown },
+      ack: unknown,
+      run: (noteId: string, me: string) => Promise<{ affected: string[]; deletedGroup?: string }>,
+    ) {
+      const reply = safeAck<object>(ack);
+      if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      const noteId = input.noteId;
+      const me = socket.data.chatIds.get(noteId);
+      if (!me) return reply({ ok: false, error: "Open the chat first." });
+      try {
+        const result = await run(noteId, me);
+        await refreshGroups(noteId, result.affected, result.deletedGroup);
+        reply({ ok: true });
+      } catch (error) {
+        if (error instanceof ChatMetaError) return reply({ ok: false, error: error.message });
+        console.error("group action failed", error);
+        reply({ ok: false, error: "Something went wrong. Try again." });
+      }
+    }
+
+    socket.on(
+      "note:group-create",
+      (input: { noteId?: unknown; name?: unknown; members?: unknown; historyForNew?: unknown; user?: unknown; secret?: unknown }, ack: unknown) =>
+        groupAction(input, ack, async (noteId, me) => {
+          const user = cleanUser(input.user);
+          if (!user || user.id !== me) throw new ChatMetaError("Set your name in Chat first.");
+          const blocked = typeof input.name === "string" ? findBlocked(input.name) : null;
+          if (blocked) throw new ChatMetaError(blockedMessage(blocked));
+          const result = await createGroup(noteId, { name: input.name, members: input.members, historyForNew: input.historyForNew }, shownUser(user), input.secret);
+          return { affected: result.affected };
+        }),
+    );
+
+    socket.on(
+      "note:group-update",
+      (input: { noteId?: unknown; groupId?: unknown; name?: unknown; members?: unknown; historyForNew?: unknown; secret?: unknown }, ack: unknown) =>
+        groupAction(input, ack, async (noteId) => {
+          const blocked = typeof input.name === "string" ? findBlocked(input.name) : null;
+          if (blocked) throw new ChatMetaError(blockedMessage(blocked));
+          const result = await updateGroup(noteId, input.groupId, { name: input.name, members: input.members, historyForNew: input.historyForNew }, input.secret);
+          return { affected: result.affected };
+        }),
+    );
+
+    socket.on("note:group-leave", (input: { noteId?: unknown; groupId?: unknown }, ack: unknown) =>
+      groupAction(input, ack, async (noteId, me) => leaveGroup(noteId, input.groupId, me)),
+    );
+
+    socket.on("note:group-delete", (input: { noteId?: unknown; groupId?: unknown; secret?: unknown }, ack: unknown) =>
+      groupAction(input, ack, async (noteId) => {
+        const result = await deleteGroup(noteId, input.groupId, input.secret);
+        await removeGroupMessages(noteId, result.id);
+        return { affected: result.affected, deletedGroup: result.id };
+      }),
+    );
 
     socket.on("note:looking", (input: { noteId?: unknown; looking?: unknown; view?: unknown }) => {
       if (!hasAccess(socket, input?.noteId)) return;
@@ -952,7 +1128,7 @@ export function attachSocketServer(httpServer: HttpServer) {
       presence.delete(noteId);
     },
     messagesChanged: (noteId, messages) => {
-      for (const message of messages) io.to(roomName(noteId)).emit("note:chat-update", { noteId, message });
+      for (const message of messages) void emitChat(noteId, "note:chat-update", { noteId, message }, message.groupId);
     },
     people: async (noteId) => {
       const here = presenceList(noteId);

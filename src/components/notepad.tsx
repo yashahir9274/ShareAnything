@@ -3,11 +3,11 @@
 import { NewNoteLink } from "@/components/new-note-link";
 import { useRouter } from "next/navigation";
 import type { Editor } from "@tiptap/react";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AvatarStack } from "@/components/chat/avatars";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { useDialogs } from "@/components/dialogs";
-import type { ChatMessage } from "@/lib/chat";
+import type { ChatMessage, ChatUser } from "@/lib/chat";
 import { useIdentity } from "@/lib/identity";
 import { useNotePush } from "@/lib/use-note-push";
 import { askOnceForNotifications, getNotifyPrefs, notifyIfAway, pageIsAway, prepareNotifications } from "@/lib/notifications";
@@ -19,6 +19,7 @@ import { PasswordInput, ProtectDialog, RecoveryCodeView, describeMinutes } from 
 import { Modal } from "@/components/media/modal";
 import { ThemeMenu } from "@/components/theme-menu";
 import { NotificationMenu } from "@/components/chat/notification-menu";
+import { ChatChannels } from "@/components/chat/channels";
 import { InstallAppButton } from "@/components/install-app";
 import { APP_START_PATH, rememberNote, useInstallState } from "@/lib/install";
 import Link from "next/link";
@@ -273,6 +274,27 @@ export function Notepad({ noteId }: NotepadProps) {
   const { upload } = filesState;
   const chat = useNoteChat({ noteId, enabled: access === "open", connected, identity, onMessage: onChatMessage });
   useNotePush({ noteId, enabled: access === "open", connected, userId: identity?.id, view });
+
+  // Chats: the open one's messages, and everyone who could be added to a group.
+  const channelMessages = useMemo(
+    () => chat.messages.filter((m) => (m.groupId ?? null) === chat.channel),
+    [chat.messages, chat.channel],
+  );
+  const chatPeople = useMemo(() => {
+    const byId = new Map<string, ChatUser>();
+    for (const user of chat.online) byId.set(user.id, user);
+    for (const entry of chat.away) if (!byId.has(entry.user.id)) byId.set(entry.user.id, entry.user);
+    for (const message of chat.messages) if (!message.groupId && !byId.has(message.author.id)) byId.set(message.author.id, message.author);
+    return [...byId.values()];
+  }, [chat.online, chat.away, chat.messages]);
+  // A notification for a group message: open that group first, then scroll to it.
+  const { setChannel: setChatChannel, channel: chatChannel } = chat;
+  useEffect(() => {
+    if (!focusMessage) return;
+    const target = chat.messages.find((m) => m.id === focusMessage.id);
+    if (target && (target.groupId ?? null) !== chatChannel) setChatChannel(target.groupId ?? null);
+  }, [focusMessage, chat.messages, chatChannel, setChatChannel]);
+
 
   // Someone else edited the document while you're away: at most one notification per 5 minutes.
   const lastDocNotify = useRef(0);
@@ -786,7 +808,25 @@ export function Notepad({ noteId }: NotepadProps) {
 
           {view === "chat" ? (
             <ChatPanel
-              messages={chat.messages}
+              channelBar={
+                <ChatChannels
+                  groups={chat.groups}
+                  channel={chat.channel}
+                  onChannel={chat.setChannel}
+                  unread={chat.unread}
+                  meId={identity?.id}
+                  canGroup={Boolean(identity?.named) && !chat.idTaken}
+                  people={chatPeople}
+                  isOwner={chat.isOwner}
+                  settings={chat.settings}
+                  onCreate={chat.createGroup}
+                  onUpdate={chat.updateGroup}
+                  onLeave={chat.leaveGroup}
+                  onDelete={chat.deleteGroup}
+                  onSettings={chat.setHistoryForNewcomers}
+                />
+              }
+              messages={channelMessages}
               loaded={chat.loaded}
               online={chat.online}
               away={chat.away}

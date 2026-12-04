@@ -515,6 +515,12 @@ export async function passwordOwnership(id: string, secret: unknown) {
   };
 }
 
+/** The password owner's key: the fallback note owner for notes from before owners existed. */
+export async function passwordOwnerKey(id: string): Promise<string | null> {
+  const note = await getLive(id);
+  return note.password ? note.passwordOwner : null;
+}
+
 /** Who last changed the password (null when the note isn't locked). */
 export async function passwordChangeInfo(id: string): Promise<PasswordChangeInfo | null> {
   const note = await getLive(id);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AwayUser, ChatMessage, ChatUser, PresenceList, TypingEvent } from "@/lib/chat";
+import { DEFAULT_CHAT_SETTINGS, type AwayUser, type ChatGroup, type ChatMessage, type ChatSettings, type ChatUser, type PresenceList, type TypingEvent } from "@/lib/chat";
 import type { ChatGif } from "@/lib/gifs";
 import type { Identity } from "@/lib/identity";
 import { getSocket } from "@/lib/socket";
@@ -28,7 +28,30 @@ export function useNoteChat(options: {
   const [online, setOnline] = useState<ChatUser[]>([]);
   /** People who were here recently but aren't now (with last seen, and whether they get notifications). */
   const [away, setAway] = useState<AwayUser[]>([]);
-  const [typing, setTyping] = useState<Array<{ user: ChatUser; until: number }>>([]);
+  const [typing, setTyping] = useState<Array<{ user: ChatUser; until: number; groupId: string | null }>>([]);
+  /** Private groups you're in, and the chat you're looking at (null = everyone in the note). */
+  const [groups, setGroups] = useState<ChatGroup[]>([]);
+  const [channel, setChannelState] = useState<string | null>(null);
+  const channelRef = useRef<string | null>(null);
+  const [unread, setUnread] = useState<Record<string, number>>({});
+  const [settings, setSettings] = useState<ChatSettings>(DEFAULT_CHAT_SETTINGS);
+  /** You're the note's owner (you can change chat settings). */
+  const [isOwner, setIsOwner] = useState(false);
+  /** Your id is already used by another device in this note: groups aren't available here. */
+  const [idTaken, setIdTaken] = useState(false);
+  const [historyTick, setHistoryTick] = useState(0);
+
+  const setChannel = useCallback((next: string | null) => {
+    channelRef.current = next;
+    setChannelState(next);
+    setUnread((current) => {
+      const key = next ?? "";
+      if (!current[key]) return current;
+      const copy = { ...current };
+      delete copy[key];
+      return copy;
+    });
+  }, []);
 
   const identityRef = useRef(identity);
   const onMessageRef = useRef(onMessage);
@@ -54,12 +77,27 @@ export function useNoteChat(options: {
     const socket = getSocket();
     let cancelled = false;
 
+    // Your id + device key: proves who you are, so you get your private groups.
+    const me = identityRef.current;
     socket.emit(
       "note:chat-history",
-      { noteId },
-      (result: { ok: true; messages: ChatMessage[] } | { ok: false }) => {
+      { noteId, ...(me ? { userId: me.id, secret: me.secret } : {}) },
+      (
+        result:
+          | { ok: true; messages: ChatMessage[]; groups?: ChatGroup[]; settings?: ChatSettings; owner?: boolean; idTaken?: boolean }
+          | { ok: false },
+      ) => {
         if (cancelled || !result.ok) return;
         setMessages(result.messages);
+        setGroups(result.groups ?? []);
+        setSettings(result.settings ?? DEFAULT_CHAT_SETTINGS);
+        setIsOwner(Boolean(result.owner));
+        setIdTaken(Boolean(result.idTaken));
+        const ids = new Set((result.groups ?? []).map((g) => g.id));
+        if (channelRef.current && !ids.has(channelRef.current)) {
+          channelRef.current = null;
+          setChannelState(null);
+        }
         setLoaded(true);
       },
     );
@@ -71,7 +109,33 @@ export function useNoteChat(options: {
       );
       // A message ends that person's "typing…".
       setTyping((current) => current.filter((t) => t.user.id !== payload.message.author.id));
-      if (payload.message.author.id !== identityRef.current?.id) onMessageRef.current?.(payload.message);
+      const mine = payload.message.author.id === identityRef.current?.id;
+      const where = payload.message.groupId ?? "";
+      if (!mine && where !== (channelRef.current ?? "")) {
+        setUnread((current) => ({ ...current, [where]: (current[where] ?? 0) + 1 }));
+      }
+      if (!mine) onMessageRef.current?.(payload.message);
+    }
+
+    /** Your groups changed (made, renamed, people added/removed, deleted). */
+    function onGroups(payload: { noteId: string; groups: ChatGroup[]; deletedGroup?: string }) {
+      if (payload.noteId !== noteId) return;
+      const ids = new Set(payload.groups.map((g) => g.id));
+      setGroups((before) => {
+        // Added to a group: load its messages.
+        if (payload.groups.some((g) => !before.some((b) => b.id === g.id))) setHistoryTick((n) => n + 1);
+        return payload.groups;
+      });
+      // Left, removed or deleted: its messages go away here too.
+      setMessages((current) => current.filter((m) => !m.groupId || ids.has(m.groupId)));
+      if (channelRef.current && !ids.has(channelRef.current)) {
+        channelRef.current = null;
+        setChannelState(null);
+      }
+    }
+
+    function onSettings(payload: { noteId: string; settings: ChatSettings }) {
+      if (payload.noteId === noteId) setSettings(payload.settings);
     }
 
     /** A message changed (e.g. someone reacted): swap in the new version. */
@@ -96,7 +160,8 @@ export function useNoteChat(options: {
     function onTyping(payload: TypingEvent) {
       if (payload.noteId !== noteId || payload.user.id === identityRef.current?.id) return;
       const until = Date.now() + TYPING_SHOW_MS;
-      setTyping((current) => [...current.filter((t) => t.user.id !== payload.user.id), { user: payload.user, until }]);
+      const groupId = payload.groupId ?? null;
+      setTyping((current) => [...current.filter((t) => t.user.id !== payload.user.id), { user: payload.user, until, groupId }]);
     }
 
     socket.on("note:chat-message", onChatMessage);
@@ -104,6 +169,8 @@ export function useNoteChat(options: {
     socket.on("note:chat-cleared", onChatCleared);
     socket.on("note:presence", onPresence);
     socket.on("note:typing", onTyping);
+    socket.on("note:chat-groups", onGroups);
+    socket.on("note:chat-settings", onSettings);
     return () => {
       cancelled = true;
       socket.off("note:chat-message", onChatMessage);
@@ -111,8 +178,10 @@ export function useNoteChat(options: {
       socket.off("note:chat-cleared", onChatCleared);
       socket.off("note:presence", onPresence);
       socket.off("note:typing", onTyping);
+      socket.off("note:chat-groups", onGroups);
+      socket.off("note:chat-settings", onSettings);
     };
-  }, [noteId, enabled, connected]);
+  }, [noteId, enabled, connected, identity?.id, historyTick]);
 
   // Expire "is typing" entries.
   useEffect(() => {
@@ -141,6 +210,7 @@ export function useNoteChat(options: {
             ...(gif ? { gif } : {}),
             // Proves later that this is your message (for editing / deleting it).
             ...(me.secret ? { secret: me.secret } : {}),
+            ...(channelRef.current ? { groupId: channelRef.current } : {}),
           },
           (result: Ack & { message?: ChatMessage }) => {
             if (!result.ok) return resolve(result.error);
@@ -206,15 +276,63 @@ export function useNoteChat(options: {
     const now = Date.now();
     if (!me || now - lastTypingSent.current < TYPING_SEND_EVERY_MS) return;
     lastTypingSent.current = now;
-    getSocket().emit("note:typing", { noteId, user: { id: me.id, name: me.name, color: me.color } });
+    getSocket().emit("note:typing", {
+      noteId,
+      user: { id: me.id, name: me.name, color: me.color },
+      ...(channelRef.current ? { groupId: channelRef.current } : {}),
+    });
   }, [noteId]);
+
+  /** Group actions: they resolve to an error message, or null when done. */
+  const groupCall = useCallback(
+    (event: string, payload: Record<string, unknown>) =>
+      new Promise<string | null>((resolve) => {
+        const me = identityRef.current;
+        if (!me) return resolve("Not ready yet");
+        getSocket()
+          .timeout(10000)
+          .emit(event, { noteId, secret: me.secret, user: { id: me.id, name: me.name, color: me.color }, ...payload }, (error: unknown, result: Ack) => {
+            if (error) return resolve("Couldn’t reach the server. Try again.");
+            resolve(result.ok ? null : result.error);
+          });
+      }),
+    [noteId],
+  );
+
+  const createGroup = useCallback(
+    (name: string, members: ChatUser[], historyForNew: boolean) => groupCall("note:group-create", { name, members, historyForNew }),
+    [groupCall],
+  );
+  const updateGroup = useCallback(
+    (groupId: string, patch: { name?: string; members?: ChatUser[]; historyForNew?: boolean }) => groupCall("note:group-update", { groupId, ...patch }),
+    [groupCall],
+  );
+  const leaveGroup = useCallback((groupId: string) => groupCall("note:group-leave", { groupId }), [groupCall]);
+  const deleteGroup = useCallback((groupId: string) => groupCall("note:group-delete", { groupId }), [groupCall]);
+  const setHistoryForNewcomers = useCallback(
+    (value: boolean) => groupCall("note:chat-settings", { settings: { historyForNewcomers: value } }),
+    [groupCall],
+  );
 
   return {
     messages,
     loaded,
     online,
     away,
-    typing: typing.map((t) => t.user),
+    // Only who's typing in the chat you're looking at.
+    typing: typing.filter((t) => t.groupId === channel).map((t) => t.user),
+    groups,
+    channel,
+    setChannel,
+    unread,
+    settings,
+    isOwner,
+    idTaken,
+    createGroup,
+    updateGroup,
+    leaveGroup,
+    deleteGroup,
+    setHistoryForNewcomers,
     send,
     react,
     editMessage,

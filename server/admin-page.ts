@@ -659,6 +659,10 @@ dialog[open]{animation:pop .18s var(--ease)}
         if (message.attachments && message.attachments.length) extras.push("Attached: " + message.attachments.map((a) => a.name).join(", "));
         if (message.replyTo) extras.push("Reply to " + message.replyTo.author.name);
         if (message.editedAt) extras.push("Edited");
+        if (message.groupId) {
+          const group = (note.groups || []).find((g) => g.id === message.groupId);
+          extras.unshift("Private group: " + (group ? group.name : "deleted group"));
+        }
         if (message.reactions && message.reactions.length) extras.push(message.reactions.map((r) => r.emoji + " " + r.users.length).join("  "));
         const avatar = el("span", { class: "avatar", text: (message.author.name || "?").trim().charAt(0).toUpperCase(), "aria-hidden": "true" });
         if (/^#[0-9a-f]{6}$/i.test(message.author.color || "")) avatar.style.background = message.author.color;

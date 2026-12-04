@@ -168,7 +168,9 @@ export function useNoteSync(noteId: string) {
     const socket = getSocket();
     let cancelled = false;
 
-    socket.emit("note:join", { noteId, token: readToken(noteId), userId: getIdentity().id }, (result: JoinResult) => {
+    // Your device key: whoever opens a brand-new note first becomes its owner (chat settings).
+    const me = getIdentity();
+    socket.emit("note:join", { noteId, token: readToken(noteId), userId: me.id, secret: me.secret }, (result: JoinResult) => {
       if (cancelled) return;
       if (!result.ok) {
         setSaveState("error");

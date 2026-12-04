@@ -7,7 +7,7 @@ export const CHAT_LIMITS = {
   textMax: 2000,
   nameMax: 40,
   /** Messages kept per note (oldest are dropped). */
-  historyMax: 1000,
+  historyMax: 2000,
   /** Messages sent to a client when it opens the chat. */
   historyPage: 200,
   /** Files per message. */
@@ -74,7 +74,37 @@ export type ChatMessage = {
   gif?: ChatGif;
   /** The text has @everyone (or @all): everyone in the note is notified. */
   mentionsAll?: boolean;
+  /** Sent in a private group (only its members ever receive it). Missing = the note's main chat. */
+  groupId?: string;
 };
+
+/** A private group inside a note's chat, as its members see it. */
+export type ChatGroup = {
+  id: string;
+  name: string;
+  /** Who made it: only they can rename it, change members or delete it. */
+  owner: ChatUser;
+  members: ChatUser[];
+  /** People added later see the group's earlier messages. */
+  historyForNew: boolean;
+  createdAt: string;
+};
+
+/** Chat settings for a note (changed by the note's owner). */
+export type ChatSettings = {
+  /** People who open the note for the first time see earlier messages. */
+  historyForNewcomers: boolean;
+};
+export const DEFAULT_CHAT_SETTINGS: ChatSettings = { historyForNewcomers: true };
+
+export const GROUP_LIMITS = { nameMax: 40, membersMax: 50, groupsPerNote: 50 };
+
+/** A group name: one line, trimmed, at most GROUP_LIMITS.nameMax characters. */
+export function cleanGroupName(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const name = input.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, GROUP_LIMITS.nameMax);
+  return name || null;
+}
 
 export type ChatReaction = { emoji: string; users: ChatUser[] };
 
@@ -124,6 +154,8 @@ export type PresenceList = {
 export type TypingEvent = {
   noteId: string;
   user: ChatUser;
+  /** Typing in a private group (only its members are told). */
+  groupId?: string;
 };
 
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;

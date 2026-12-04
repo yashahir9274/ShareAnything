@@ -18,6 +18,7 @@ import {
 import { adminDeletePush, adminDevices, adminPushTotal, subscribedUserIds } from "./push";
 import { adminDeleteSeen } from "./seen-store";
 import { adminDeleteRemoved, allowBack, removedPeople } from "./removed-store";
+import { adminDeleteChatMeta, adminGroups } from "./chat-meta";
 import { cleanUser } from "../src/lib/chat";
 
 /**
@@ -202,7 +203,7 @@ async function stats() {
 async function deleteWholeNote(id: string) {
   adminSocket()?.noteDeleted(id);
   await adminDeleteNote(id);
-  await Promise.all([adminDeleteChat(id), adminDeleteNoteFiles(id), adminDeletePush(id), adminDeleteSeen(id), adminDeleteRemoved(id)]);
+  await Promise.all([adminDeleteChat(id), adminDeleteNoteFiles(id), adminDeletePush(id), adminDeleteSeen(id), adminDeleteRemoved(id), adminDeleteChatMeta(id)]);
 }
 
 // ---- router -------------------------------------------------------------------
@@ -293,6 +294,7 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
         id,
         ...detail,
         messages: messages.slice(-500),
+        groups: await adminGroups(id).catch(() => []),
         totalMessages: messages.length,
         files: files.files,
         usage: files.usage,

@@ -11,6 +11,7 @@ import {
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { useDialogs } from "@/components/dialogs";
 import { FilePreview } from "@/components/media/file-preview";
@@ -52,6 +53,10 @@ async function checkName(name: string): Promise<string | null> {
 import { Avatar } from "./avatars";
 
 type ChatPanelProps = {
+  /** The row of chats (Everyone + private groups), shown under the header. */
+  channelBar?: ReactNode;
+  /** Shown when the open chat has no messages yet (e.g. a new group). */
+  emptyHint?: string;
   /** Scroll to this message once it's on screen (opened from a notification). */
   focusMessage?: { id: string; at: number } | null;
   onFocusDone?: () => void;
@@ -123,6 +128,8 @@ export function ChatPanel({
   onAttach,
   focusMessage,
   onFocusDone,
+  channelBar,
+  emptyHint,
 }: ChatPanelProps) {
   const dialogs = useDialogs();
   const listRef = useRef<HTMLDivElement>(null);
@@ -745,6 +752,8 @@ export function ChatPanel({
           <SafeViewToggle />
         </div>
       </div>
+
+      {channelBar}
 
       {/* Messages */}
       <div

@@ -69,6 +69,33 @@ export async function recentMessages(noteId: string, limit: number = CHAT_LIMITS
   return messages.slice(-limit).map(publicMessage);
 }
 
+/** The most recent messages one person may see (main chat and their groups), oldest first. */
+export async function visibleMessages(noteId: string, canSee: (message: ChatMessage) => boolean, limit: number = CHAT_LIMITS.historyPage) {
+  const messages = await load(noteId);
+  const shown: ChatMessage[] = [];
+  for (let i = messages.length - 1; i >= 0 && shown.length < limit; i--) {
+    if (canSee(messages[i])) shown.push(messages[i]);
+  }
+  return shown.reverse().map(publicMessage);
+}
+
+/** One message (to check which chat it belongs to before changing it). */
+export async function getMessage(noteId: string, messageId: unknown): Promise<ChatMessage | null> {
+  if (typeof messageId !== "string") return null;
+  return (await load(noteId)).find((m) => m.id === messageId) ?? null;
+}
+
+/** Removes every message of a group (the group was deleted). */
+export async function removeGroupMessages(noteId: string, groupId: string) {
+  return withLock(noteId, async () => {
+    const messages = await load(noteId);
+    const kept = messages.filter((m) => m.groupId !== groupId);
+    if (kept.length === messages.length) return;
+    histories.set(noteId, Promise.resolve(kept));
+    await save(noteId, kept);
+  });
+}
+
 export async function addMessage(
   noteId: string,
   author: ChatUser,
@@ -78,6 +105,7 @@ export async function addMessage(
   replyToId?: unknown,
   ownerSecret?: unknown,
   gif?: ChatGif | null,
+  groupId?: string | null,
 ): Promise<ChatMessage> {
   if (typeof text !== "string") throw new ChatError("Invalid message");
   // Keep line breaks, drop other control characters.
@@ -96,12 +124,17 @@ export async function addMessage(
       createdAt: new Date().toISOString(),
       ...(attachments.length ? { attachments } : {}),
       ...(gif ? { gif } : {}),
+      ...(groupId ? { groupId } : {}),
     };
     const mentions = cleanMentions(mentionsInput, cleaned, author.id);
     if (mentions.length) message.mentions = mentions;
     if (mentionsEveryone(cleaned)) message.mentionsAll = true;
     // A reply quotes the start of the original, so it still reads well if that scrolls away.
-    const original = typeof replyToId === "string" ? messages.find((m) => m.id === replyToId) : undefined;
+    // Replies stay inside one chat (a group can't quote the main chat, or the other way round).
+    const original =
+      typeof replyToId === "string"
+        ? messages.find((m) => m.id === replyToId && (m.groupId ?? null) === (groupId ?? null))
+        : undefined;
     if (original) message.replyTo = replyRef(original);
     const ownerKey = keyFor(ownerSecret);
     if (ownerKey) (message as StoredMessage).ownerKey = ownerKey;
@@ -241,9 +274,9 @@ export async function deleteForEveryone(noteId: string, messageId: unknown, secr
   return withLock(noteId, async () => {
     const messages = [...(await load(noteId))];
     const index = ownMessage(messages, messageId, secret, CHAT_LIMITS.deleteWindowMs, "delete");
-    const { id, author, createdAt } = messages[index];
+    const { id, author, createdAt, groupId } = messages[index];
     // Keep only who and when; the content is gone (files stay in the note's Files).
-    const tombstone: ChatMessage = { id, author, createdAt, text: "", deleted: true };
+    const tombstone: ChatMessage = { id, author, createdAt, text: "", deleted: true, ...(groupId ? { groupId } : {}) };
     messages[index] = tombstone;
     const replies = refreshReplies(messages, tombstone);
     histories.set(noteId, Promise.resolve(messages));
@@ -271,8 +304,8 @@ export async function adminRemoveMessage(noteId: string, messageId: string): Pro
     const messages = [...(await load(noteId))];
     const index = messages.findIndex((m) => m.id === messageId);
     if (index < 0) throw new ChatError("That message is no longer available");
-    const { id, author, createdAt } = messages[index];
-    const tombstone: ChatMessage = { id, author, createdAt, text: "", deleted: true };
+    const { id, author, createdAt, groupId } = messages[index];
+    const tombstone: ChatMessage = { id, author, createdAt, text: "", deleted: true, ...(groupId ? { groupId } : {}) };
     messages[index] = tombstone;
     const replies = refreshReplies(messages, tombstone);
     histories.set(noteId, Promise.resolve(messages));

@@ -77,7 +77,7 @@ jobs:
           # The CloudPanel site folder, so the code shows in CloudPanel → File Manager.
           PATH_ON_SERVER="/home/shareany/htdocs/shareanything.yashkumarram.com"
           RSYNC_RSH="ssh -p ${PORT} -o StrictHostKeyChecking=yes"
-          rsync -az --delete \
+          rsync -rltz --delete --omit-dir-times --no-perms --no-owner --no-group \
             --exclude '.git' \
             --exclude 'node_modules' \
             --exclude '.next' \
@@ -142,7 +142,7 @@ jobs:
           PATH_ON_SERVER="/home/shareanytop/htdocs/shareanything.top"
           RSYNC_RSH="ssh -p ${PORT} -o StrictHostKeyChecking=yes"
           ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" "mkdir -p '${PATH_ON_SERVER}'"
-          rsync -az --delete \
+          rsync -rltz --delete --omit-dir-times --no-perms --no-owner --no-group \
             --exclude '.git' \
             --exclude 'node_modules' \
             --exclude '.next' \

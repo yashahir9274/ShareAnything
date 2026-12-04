@@ -5,7 +5,8 @@
 | Branch | `staging` | `production` |
 | Address | https://shareanything.yashkumarram.com | https://shareanything.top |
 | Compose file | `docker-compose.yml` | `compose.prod.yml` |
-| Server folder | `/home/ubuntu/shareanything` | `/home/ubuntu/shareanything-prod` |
+| CloudPanel site (File Manager) | `shareanything.yashkumarram.com`, user `shareany` | `shareanything.top`, user `shareanytop` |
+| Server folder | `/home/shareany/htdocs/shareanything.yashkumarram.com` | `/home/shareanytop/htdocs/shareanything.top` |
 | Traffic path | Cloudflare (orange cloud) → CloudPanel nginx → `127.0.0.1:3020` | Cloudflare → **Tunnel** (`cloudflared` container) → router (nginx) → blue or green slot |
 | Deploy style | rebuild + restart one container | **blue-green**: new slot starts, passes health check, router switches, old slot stops |
 | Data | volume `shareanything_shareanything-data` | volume `shareanything-prod_prod-data` (separate) |
@@ -37,12 +38,18 @@ A hotfix that can't wait goes on staging too, then gets promoted. Production onl
 
 The two slots share one data volume, and for a few seconds during a switch both are running. A note edited during that window might lose those few seconds of edits. Deploy at a quiet time if that matters.
 
-Over SSH, from `/home/ubuntu/shareanything-prod`:
+Over SSH, from `/home/shareanytop/htdocs/shareanything.top`:
 
 ```bash
 bash deploy/production/blue-green.sh status     # which slot is live, which images
 bash deploy/production/blue-green.sh rollback   # switch back to the previous slot (no rebuild)
 ```
+
+## CloudPanel: one site per branch (one-time)
+
+Each branch deploys into its own CloudPanel site folder, so you can open the code that's live on staging or production in **CloudPanel → Sites → File Manager**. Deploys replace those files, so look there but make changes in git.
+
+Copy `deploy/cloudpanel-setup.sh` to the server and run `sudo bash cloudpanel-setup.sh`. It adds the `shareanything.top` site (site user `shareanytop`, reverse proxy to the router on `127.0.0.1:3030`, no certificate needed), lets the deploy user `ubuntu` write both site folders, and moves staging's `.env` over. Staging keeps its container and data.
 
 ## Cloudflare Tunnel: one-time setup for shareanything.top
 
@@ -85,7 +92,6 @@ Repo secrets (both environments use them):
 | `SSH_USER` | `ubuntu` |
 | `SSH_PRIVATE_KEY` | Oracle SSH private key |
 | `SSH_PORT` | `22` (optional) |
-| `DEPLOY_PATH` | `/home/ubuntu/shareanything` (staging folder, optional) |
 | `GIPHY_API_KEY`, `ADMIN_PASSWORD`, `ADMIN_PATH` | app settings |
 
 `production` environment secrets:
@@ -93,7 +99,6 @@ Repo secrets (both environments use them):
 | Secret | Value |
 | --- | --- |
 | `TUNNEL_TOKEN` | Cloudflare Tunnel token (required) |
-| `PROD_DEPLOY_PATH` | `/home/ubuntu/shareanything-prod` (optional) |
 | `ADMIN_PASSWORD`, `ADMIN_PATH`, `GIPHY_API_KEY` | optional production-only values |
 
 `deploy/setup-github-secrets.ps1` sets the SSH repo secrets.

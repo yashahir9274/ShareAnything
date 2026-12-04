@@ -2,6 +2,10 @@
 # Behind CloudPanel nginx at https://shareanything.yashkumarram.com (deployed from the `staging` branch).
 # Production (shareanything.top) is compose.prod.yml.
 
+# Fixed project name: keeps the same container and data volume (shareanything_shareanything-data)
+# whichever folder the stack is deployed from.
+name: shareanything
+
 services:
   app:
     build: .

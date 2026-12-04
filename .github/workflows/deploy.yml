@@ -68,14 +68,14 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           ADMIN_PATH: ${{ secrets.ADMIN_PATH }}
         run: |
           set -euo pipefail
           PORT="${SSH_PORT:-22}"
-          PATH_ON_SERVER="${DEPLOY_PATH:-/home/ubuntu/shareanything}"
+          # The CloudPanel site folder, so the code shows in CloudPanel → File Manager.
+          PATH_ON_SERVER="/home/shareany/htdocs/shareanything.yashkumarram.com"
           RSYNC_RSH="ssh -p ${PORT} -o StrictHostKeyChecking=yes"
           rsync -az --delete \
             --exclude '.git' \
@@ -131,7 +131,6 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
-          PROD_DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
           TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
@@ -139,7 +138,8 @@ jobs:
         run: |
           set -euo pipefail
           PORT="${SSH_PORT:-22}"
-          PATH_ON_SERVER="${PROD_DEPLOY_PATH:-/home/ubuntu/shareanything-prod}"
+          # The CloudPanel site folder for shareanything.top (traffic still comes through the tunnel).
+          PATH_ON_SERVER="/home/shareanytop/htdocs/shareanything.top"
           RSYNC_RSH="ssh -p ${PORT} -o StrictHostKeyChecking=yes"
           ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" "mkdir -p '${PATH_ON_SERVER}'"
           rsync -az --delete \

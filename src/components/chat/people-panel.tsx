@@ -41,18 +41,34 @@ export function lastSeenLabel(iso: string, nowMs: number) {
   return new Date(then).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-function BellIcon() {
+function BellIcon({ off = false }: { off?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
       <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9" />
       <path d="M10 20a2 2 0 0 0 4 0" />
+      {off ? <path d="M4 4l16 16" /> : null}
     </svg>
+  );
+}
+
+/** A bell (gets notifications) or a crossed-out bell (doesn't); hover or tap-and-hold says which. */
+function NotifyMark({ on, name }: { on: boolean; name: string }) {
+  const label = on ? `${name} gets notifications when someone writes here` : `${name} has notifications off`;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`grid h-7 w-7 shrink-0 cursor-help place-items-center rounded-full ${on ? "text-teal" : "text-ink-muted/60"}`}
+    >
+      <BellIcon off={!on} />
+    </span>
   );
 }
 
 /**
  * "4 here" in the Chat header. Opens one simple list: who's here now, and who was here
- * recently, each with a single plain status line ("Left 5 min ago · gets notifications").
+ * recently ("Left 5 min ago"), with a bell or crossed-out bell for whether they get notifications.
  */
 export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: AwayUser[]; meId?: string }) {
   const [open, setOpen] = useState(false);
@@ -131,15 +147,9 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
                       {user.name}
                       {user.id === meId ? <span className="ml-1 text-ink-muted">(you, on another device)</span> : null}
                     </span>
-                    <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-ink-muted">
-                      <span>Left {lastSeenLabel(lastSeen, nowMs)}</span>
-                      {notified ? (
-                        <span className="inline-flex items-center gap-1 text-teal" title="They’ll get a notification when someone writes here">
-                          · <BellIcon /> gets notifications
-                        </span>
-                      ) : null}
-                    </span>
+                    <span className="block text-[11px] text-ink-muted">Left {lastSeenLabel(lastSeen, nowMs)}</span>
                   </span>
+                  <NotifyMark on={Boolean(notified)} name={user.name} />
                 </div>
               ))}
             </>

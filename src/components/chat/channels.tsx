@@ -207,7 +207,7 @@ export function ChatChannels({
   onChannel: (id: string | null) => void;
   unread: Record<string, number>;
   meId: string | undefined;
-  /** Groups need your name set (and your id not used by another device). */
+  /** You may make groups: you're the note's owner, your name is set, and your id is yours. */
   canGroup: boolean;
   people: ChatUser[];
   isOwner: boolean;

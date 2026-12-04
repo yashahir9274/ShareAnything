@@ -815,7 +815,7 @@ export function Notepad({ noteId }: NotepadProps) {
                   onChannel={chat.setChannel}
                   unread={chat.unread}
                   meId={identity?.id}
-                  canGroup={Boolean(identity?.named) && !chat.idTaken}
+                  canGroup={chat.isOwner && Boolean(identity?.named) && !chat.idTaken}
                   people={chatPeople}
                   isOwner={chat.isOwner}
                   settings={chat.settings}

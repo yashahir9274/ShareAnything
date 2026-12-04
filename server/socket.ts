@@ -72,6 +72,7 @@ import { ChatError, addMessage, deleteForEveryone, editMessage, getMessage, rece
 import {
   ChatMetaError,
   bindPerson,
+  claimOwnerIfUnset,
   chatSettings,
   createGroup,
   deleteGroup,
@@ -959,6 +960,12 @@ export function attachSocketServer(httpServer: HttpServer) {
         groupAction(input, ack, async (noteId, me) => {
           const user = cleanUser(input.user);
           if (!user || user.id !== me) throw new ChatMetaError("Set your name in Chat first.");
+          // Only the note's owner (whoever created it) makes private groups.
+          const ownerKey = await passwordOwnerKey(noteId);
+          if (!(await isNoteOwner(noteId, input.secret, ownerKey))) {
+            throw new ChatMetaError("Only the note’s owner can make private groups.");
+          }
+          await claimOwnerIfUnset(noteId, input.secret, ownerKey);
           const blocked = typeof input.name === "string" ? findBlocked(input.name) : null;
           if (blocked) throw new ChatMetaError(blockedMessage(blocked));
           const result = await createGroup(noteId, { name: input.name, members: input.members, historyForNew: input.historyForNew }, shownUser(user), input.secret);

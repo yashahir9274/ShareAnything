@@ -164,6 +164,17 @@ export async function chatSettings(noteId: string): Promise<ChatSettings> {
   return (await load(noteId)).settings;
 }
 
+/** Older notes with no owner yet: whoever first makes a group or changes a setting becomes it. */
+export function claimOwnerIfUnset(noteId: string, secret: unknown, ownerKeyIfUnset: string | null) {
+  const key = deviceKey(secret);
+  return withLock(noteId, async () => {
+    const meta = await load(noteId);
+    if (meta.owner || !key) return;
+    meta.owner = pendingOwner.get(noteId) ?? (ownerKeyIfUnset ? { key: ownerKeyIfUnset, id: "" } : { key, id: "" });
+    await save(noteId, meta);
+  });
+}
+
 export function setChatSettings(noteId: string, settings: ChatSettings, secret: unknown, ownerKeyIfUnset: string | null) {
   const key = deviceKey(secret);
   return withLock(noteId, async () => {

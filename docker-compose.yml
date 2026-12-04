@@ -1,5 +1,6 @@
-# ShareAnything production stack — one container, persistent note/media data.
-# Behind CloudPanel nginx at https://shareanything.yashkumarram.com
+# ShareAnything STAGING stack — one container, persistent note/media data.
+# Behind CloudPanel nginx at https://shareanything.yashkumarram.com (deployed from the `staging` branch).
+# Production (shareanything.top) is compose.prod.yml.
 
 services:
   app:

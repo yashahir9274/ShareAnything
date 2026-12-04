@@ -1,57 +1,83 @@
-# Deploy: shareanything.yashkumarram.com
+# Deploy ShareAnything
 
-## Stack
-- Docker Compose app on `127.0.0.1:3020` (container still listens on 3000)
-- CloudPanel reverse proxy + SSL
-- Cloudflare DNS A record → origin `137.23.57.199`
-- GitHub Actions: push `main` = GitHub only; push `deploy` = upload to server
+| | Staging | Production |
+| --- | --- | --- |
+| Branch | `staging` | `production` |
+| Address | https://shareanything.yashkumarram.com | https://shareanything.top |
+| Compose file | `docker-compose.yml` | `compose.prod.yml` |
+| Server folder | `/home/ubuntu/shareanything` | `/home/ubuntu/shareanything-prod` |
+| Traffic path | Cloudflare (orange cloud) → CloudPanel nginx → `127.0.0.1:3020` | Cloudflare → **Tunnel** (`cloudflared` container) → router (nginx) → blue or green slot |
+| Deploy style | rebuild + restart one container | **blue-green**: new slot starts, passes health check, router switches, old slot stops |
+| Data | volume `shareanything_shareanything-data` | volume `shareanything-prod_prod-data` (separate) |
 
-## Push commands
+Both run on the same Oracle server (`137.23.57.199`). GitHub Actions (`.github/workflows/deploy.yml`) builds and lints every push and pull request to either branch, then deploys the branch that moved.
 
-```bash
-# Save code to GitHub only (no server update)
-git push origin main
+## Everyday workflow
 
-# Save to GitHub AND deploy to CloudPanel
-git branch -f deploy HEAD
-git push origin main deploy
+```powershell
+# 1. Work on staging (or a feature branch you merge into staging)
+git switch staging
+git commit -am "…"
+git push origin staging          # → auto-deploys to shareanything.yashkumarram.com
+
+# 2. Check it on staging. When it's good, promote:
+powershell -File deploy/promote.ps1   # fast-forwards production to staging and pushes → shareanything.top
 ```
 
-`git push origin main deploy` pushes both branches; Actions deploys only when `deploy` moves.
+A hotfix that can't wait goes on staging too, then gets promoted. Production only ever moves forward to commits staging already had.
 
-## One-time server setup
+## Production: blue-green
+
+`deploy/production/blue-green.sh` runs on the server for each production deploy:
+
+1. builds `shareanything-prod:<commit>` and starts it in the idle slot (blue or green);
+2. waits for `/healthz` to pass: if it doesn't, the new slot is stopped and **the live site is untouched**;
+3. rewrites `.bluegreen/upstream.conf` and reloads nginx (open connections finish on the old slot);
+4. stops the old slot after 5 s. Stopping saves its pending notes; visitors' live sync reconnects to the new slot.
+
+The two slots share one data volume, and for a few seconds during a switch both are running. A note edited during that window might lose those few seconds of edits. Deploy at a quiet time if that matters.
+
+Over SSH, from `/home/ubuntu/shareanything-prod`:
+
+```bash
+bash deploy/production/blue-green.sh status     # which slot is live, which images
+bash deploy/production/blue-green.sh rollback   # switch back to the previous slot (no rebuild)
+```
+
+## Cloudflare Tunnel: one-time setup for shareanything.top
+
+1. Cloudflare dashboard → **Zero Trust → Networks → Tunnels → Create a tunnel** → type **Cloudflared**, name `shareanything-prod`.
+2. On the "install connector" step choose **Docker** and copy only the token (the long string after `--token`). Don't run the command. The `cloudflared` container in `compose.prod.yml` uses the token.
+3. **Public hostnames → Add**:
+   - Subdomain: *(empty)* · Domain: `shareanything.top` · Service: `HTTP` → `router:80`
+   - Optional, the same again with subdomain `www`
+   Cloudflare creates the DNS records (CNAME → `<tunnel-id>.cfargotunnel.com`) itself.
+4. GitHub → repo **Settings → Environments → production → Add secret** `TUNNEL_TOKEN` = the token.
+   The environment appears after the first workflow run that uses it; you can also create it there by hand.
+5. Recommended: in the same `production` environment, set its own `ADMIN_PASSWORD` (and `ADMIN_PATH`) so staging and production admin logins differ. Anything not set there falls back to the repo secrets.
+6. Zone `shareanything.top` → **SSL/TLS: Full**, **Network → WebSockets: on** (default).
+
+Then push `production`. The first run starts the blue slot, the router and the tunnel.
+
+## Staging: CloudPanel (unchanged)
+
+### One-time server setup (already done)
 ```bash
 sudo clpctl site:add:reverse-proxy \
   --domainName=shareanything.yashkumarram.com \
   --reverseProxyUrl='http://127.0.0.1:3020' \
   --siteUser=shareany \
   --siteUserPassword='<strong-password>'
-
-sudo clpctl site:install:certificate \
-  --domainName=shareanything.yashkumarram.com
-
-mkdir -p /home/ubuntu/shareanything
-cd /home/ubuntu/shareanything
-# sync repo, then:
-docker compose up -d --build
-curl -fsS http://127.0.0.1:3020/healthz
+sudo clpctl site:install:certificate --domainName=shareanything.yashkumarram.com
 ```
 
-## Cloudflare
-- Type: A  
-- Name: `shareanything`  
-- Content: `137.23.57.199`  
-- Proxy: **Proxied** (orange cloud) — hides origin IP like your other subdomains  
-- SSL/TLS: **Full (strict)** (origin has Let’s Encrypt)  
-- Network → **WebSockets** must stay on for live sync  
-- Record: `shareanything.yashkumarram.com` → `137.23.57.199`
+### Cloudflare (yashkumarram.com zone)
+- A record `shareanything` → `137.23.57.199`, **Proxied**
+- SSL/TLS **Full (strict)**, WebSockets on
 
 ## GitHub Actions secrets
-After `gh auth login`, from the repo root:
 
-```powershell
-powershell -File deploy/setup-github-secrets.ps1
-```
+Repo secrets (both environments use them):
 
 | Secret | Value |
 | --- | --- |
@@ -59,4 +85,15 @@ powershell -File deploy/setup-github-secrets.ps1
 | `SSH_USER` | `ubuntu` |
 | `SSH_PRIVATE_KEY` | Oracle SSH private key |
 | `SSH_PORT` | `22` (optional) |
-| `DEPLOY_PATH` | `/home/ubuntu/shareanything` (optional) |
+| `DEPLOY_PATH` | `/home/ubuntu/shareanything` (staging folder, optional) |
+| `GIPHY_API_KEY`, `ADMIN_PASSWORD`, `ADMIN_PATH` | app settings |
+
+`production` environment secrets:
+
+| Secret | Value |
+| --- | --- |
+| `TUNNEL_TOKEN` | Cloudflare Tunnel token (required) |
+| `PROD_DEPLOY_PATH` | `/home/ubuntu/shareanything-prod` (optional) |
+| `ADMIN_PASSWORD`, `ADMIN_PATH`, `GIPHY_API_KEY` | optional production-only values |
+
+`deploy/setup-github-secrets.ps1` sets the SSH repo secrets.

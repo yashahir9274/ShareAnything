@@ -1,0 +1,82 @@
+# ShareAnything PRODUCTION stack: https://shareanything.top
+#
+# Blue-green: two app slots (blue, green) share one data volume. Only one is live at a time.
+# deploy/production/blue-green.sh builds the new image, starts the idle slot, waits for its
+# health check, points the router at it, then stops the old slot.
+#
+#   Cloudflare edge → cloudflared (tunnel, no open ports) → router (nginx) → app-blue | app-green
+#
+# The tunnel is token-managed: in Cloudflare Zero Trust → Networks → Tunnels, the public hostname
+# shareanything.top routes to  http://router:80. The token lives in the server's .env (TUNNEL_TOKEN),
+# which the deploy workflow writes from the TUNNEL_TOKEN GitHub secret.
+#
+# Staging is a separate stack: docker-compose.yml (shareanything.yashkumarram.com).
+
+name: shareanything-prod
+
+x-app: &app
+  restart: unless-stopped
+  environment:
+    NODE_ENV: production
+    PORT: "3000"
+    HOST: "0.0.0.0"
+    PUBLIC_URL: "https://shareanything.top"
+    # The router sets X-Forwarded-For to Cloudflare's Cf-Connecting-IP (the real visitor).
+    TRUST_PROXY: "1"
+    SHAREANYTHING_MAX_FILE_MB: "${SHAREANYTHING_MAX_FILE_MB:-100}"
+    SHAREANYTHING_NOTE_QUOTA_MB: "${SHAREANYTHING_NOTE_QUOTA_MB:-500}"
+    GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
+    GIF_RATING: "${GIF_RATING:-r}"
+    ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    ADMIN_PATH: "${ADMIN_PATH:-/sa-control-room}"
+  volumes:
+    - prod-data:/app/.data
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+      ]
+    interval: 5s
+    timeout: 5s
+    retries: 3
+    start_period: 60s
+
+services:
+  app-blue:
+    <<: *app
+    # Image tags are written to .env by blue-green.sh (BLUE_TAG / GREEN_TAG).
+    image: "shareanything-prod:${BLUE_TAG:-unset}"
+    container_name: shareanything-prod-blue
+
+  app-green:
+    <<: *app
+    image: "shareanything-prod:${GREEN_TAG:-unset}"
+    container_name: shareanything-prod-green
+
+  router:
+    image: nginx:1.27-alpine
+    container_name: shareanything-prod-router
+    restart: unless-stopped
+    ports:
+      # Local only, for checks over SSH (curl http://127.0.0.1:3030/healthz). Public traffic comes via the tunnel.
+      - "127.0.0.1:${ROUTER_PORT:-3030}:80"
+    volumes:
+      - ./deploy/production/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # .bluegreen/upstream.conf says which slot is live; written by blue-green.sh, kept between deploys.
+      - ./.bluegreen:/etc/nginx/live:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: shareanything-prod-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"
+    depends_on:
+      - router
+
+volumes:
+  prod-data:

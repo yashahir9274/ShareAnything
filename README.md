@@ -42,11 +42,11 @@ Open [http://localhost:3000](http://localhost:3000), then open the same `/...` l
 
 Production: `npm run build` then `npm start`.
 
-Docker / CloudPanel production (subdomain + CI): see [deploy/README.md](deploy/README.md).
+Staging and production (branches, CI, Cloudflare Tunnel, blue-green): see [deploy/README.md](deploy/README.md).
 
 ```bash
-git push origin main                 # GitHub only
-git branch -f deploy HEAD && git push origin main deploy   # GitHub + live server
+git push origin staging                # → https://shareanything.yashkumarram.com (staging)
+powershell -File deploy/promote.ps1    # staging → production → https://shareanything.top
 ```
 
 ## Configuration

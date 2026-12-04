@@ -1,17 +1,20 @@
 name: Deploy ShareAnything
 
-# git push origin main          → GitHub only (build/lint check)
-# git push origin main deploy   → build + upload to CloudPanel
-# (keep local branch `deploy` pointing at the commit you want live)
+# staging     → https://shareanything.yashkumarram.com  (CloudPanel, docker-compose.yml)
+# production  → https://shareanything.top               (Cloudflare Tunnel, blue-green, compose.prod.yml)
+#
+# Work on staging; promote to production by merging staging into production (see deploy/README.md).
 on:
   push:
-    branches: [main, deploy]
+    branches: [staging, production]
+  pull_request:
+    branches: [staging, production]
   workflow_dispatch:
 
-# One group per branch: a push to main must never cancel the deploy run.
+# One group per branch. A production deploy is never cancelled halfway through a blue-green switch.
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/production' }}
 
 jobs:
   build:
@@ -36,11 +39,14 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
-  deploy:
-    name: Deploy to CloudPanel
+  staging:
+    name: Deploy staging
     needs: build
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/deploy' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/staging'
+    environment:
+      name: staging
+      url: https://shareanything.yashkumarram.com
     steps:
       - uses: actions/checkout@v4
 
@@ -52,8 +58,7 @@ jobs:
       - name: Add host key
         run: |
           mkdir -p ~/.ssh
-          PORT="${SSH_PORT:-22}"
-          ssh-keyscan -p "${PORT}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
@@ -79,6 +84,7 @@ jobs:
             --exclude '.data' \
             --exclude '.env' \
             --exclude '.env.*' \
+            --exclude '.bluegreen' \
             -e "$RSYNC_RSH" \
             ./ "${SSH_USER}@${SSH_HOST}:${PATH_ON_SERVER}/"
 
@@ -93,3 +99,66 @@ jobs:
 
           ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
             "mkdir -p '${PATH_ON_SERVER}' && cd '${PATH_ON_SERVER}' && docker compose up -d --build --remove-orphans && docker compose ps"
+
+  production:
+    name: Deploy production (blue-green)
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/production'
+    # Secrets set on the 'production' environment override repo secrets of the same name
+    # (e.g. a separate ADMIN_PASSWORD for production). TUNNEL_TOKEN must be set here.
+    environment:
+      name: production
+      url: https://shareanything.top
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+
+      - name: Sync, then switch slots
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          PROD_DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
+          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_PATH: ${{ secrets.ADMIN_PATH }}
+        run: |
+          set -euo pipefail
+          PORT="${SSH_PORT:-22}"
+          PATH_ON_SERVER="${PROD_DEPLOY_PATH:-/home/ubuntu/shareanything-prod}"
+          RSYNC_RSH="ssh -p ${PORT} -o StrictHostKeyChecking=yes"
+          ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" "mkdir -p '${PATH_ON_SERVER}'"
+          rsync -az --delete \
+            --exclude '.git' \
+            --exclude 'node_modules' \
+            --exclude '.next' \
+            --exclude '.data' \
+            --exclude '.env' \
+            --exclude '.env.*' \
+            --exclude '.bluegreen' \
+            -e "$RSYNC_RSH" \
+            ./ "${SSH_USER}@${SSH_HOST}:${PATH_ON_SERVER}/"
+
+          for NAME in TUNNEL_TOKEN GIPHY_API_KEY ADMIN_PASSWORD ADMIN_PATH; do
+            VALUE="${!NAME:-}"
+            [ -n "$VALUE" ] || continue
+            printf "%s='%s'\n" "$NAME" "$VALUE" | ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
+              "cd '${PATH_ON_SERVER}' && touch .env && { grep -v '^${NAME}=' .env || true; cat; } > .env.tmp && mv .env.tmp .env && chmod 600 .env"
+          done
+
+          ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "cd '${PATH_ON_SERVER}' && bash deploy/production/blue-green.sh '${GITHUB_SHA::12}'"

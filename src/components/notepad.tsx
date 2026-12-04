@@ -28,7 +28,7 @@ import { RichTextEditor, type EditorStats } from "@/components/rich-text-editor"
 import { META_FIELD, TITLE_FIELD } from "@/lib/editor-extensions";
 import { fileRawUrl, formatBytes, type NoteFile } from "@/lib/files";
 import { requestNewNoteId } from "@/lib/new-note";
-import { NOTE_LIMITS } from "@/lib/note-types";
+import { NOTE_LIMITS, type PasswordChangeInfo } from "@/lib/note-types";
 import { useNoteFiles } from "@/lib/use-note-files";
 import { REMOTE, setYText, useNoteSync, useYMapValue, useYText } from "@/lib/use-note-sync";
 
@@ -442,12 +442,12 @@ export function Notepad({ noteId }: NotepadProps) {
             {lockReason === "expired"
               ? "This note locked again automatically. Enter the password to keep going."
               : lockReason === "password-set"
-                ? `${lockChange?.by ?? "Someone"} just ${lockChange?.how === "reset" ? "reset the password with the recovery code" : "changed the password"}. Ask them for the new one.`
+                ? `${lockChange?.by ?? "Someone"} just ${lockChangeWords(lockChange?.how)}. Ask them for the password.`
                 : "Enter the password to read or keep writing."}
           </p>
           {lockChange && lockReason !== "password-set" ? (
             <p className="mt-2 text-xs leading-5 text-ink-muted">
-              Password {lockChange.how === "reset" ? "reset with the recovery code" : "set"} by {lockChange.by}, {passwordAgo(lockChange.at)}.
+              {lockChangeLine(lockChange.how)} by {lockChange.by}, {passwordAgo(lockChange.at)}.
             </p>
           ) : null}
           {forgotOpen ? (
@@ -826,6 +826,12 @@ export function Notepad({ noteId }: NotepadProps) {
                   onSettings={chat.setHistoryForNewcomers}
                 />
               }
+              ownership={{
+                ownerId: chat.ownerId,
+                protectedNote: chat.protectedNote,
+                isOwner: chat.isOwner,
+                onMakeOwner: chat.transferOwner,
+              }}
               messages={channelMessages}
               loaded={chat.loaded}
               online={chat.online}
@@ -869,4 +875,19 @@ export function Notepad({ noteId }: NotepadProps) {
       </main>
     </div>
   );
+}
+
+/** "Riya just …" on the lock screen. */
+function lockChangeWords(how: PasswordChangeInfo["how"] | undefined) {
+  if (how === "protected") return "protected this note (they’re its owner now)";
+  if (how === "reset") return "reset the password with the recovery code";
+  if (how === "taken-over") return "took over this note with the recovery code (they’re its owner now)";
+  return "changed the password";
+}
+
+function lockChangeLine(how: PasswordChangeInfo["how"]) {
+  if (how === "protected") return "Protected";
+  if (how === "reset") return "Password reset with the recovery code";
+  if (how === "taken-over") return "Taken over with the recovery code";
+  return "Password set";
 }

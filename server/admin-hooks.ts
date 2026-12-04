@@ -18,6 +18,8 @@ export type AdminSocketHooks = {
   chatCleared(noteId: string): void;
   /** The admin removed a note's password. */
   passwordRemoved(noteId: string): void;
+  /** The admin made someone else the note's owner. */
+  ownerChanged(noteId: string): void;
 };
 
 let hooks: AdminSocketHooks | null = null;

@@ -21,9 +21,12 @@ import {
   openNote,
   setNotePassword,
   PasswordOwnerError,
+  OWNER_IDLE_DAYS,
   passwordOwnership,
   passwordChangeInfo,
-  passwordOwnerKey,
+  noteOwner,
+  markOwnerSeen,
+  transferNoteOwner,
   newNoteRecoveryCode,
   recoverNote,
   unlockNote,
@@ -72,7 +75,6 @@ import { ChatError, addMessage, deleteForEveryone, editMessage, getMessage, rece
 import {
   ChatMetaError,
   bindPerson,
-  claimOwnerIfUnset,
   chatSettings,
   createGroup,
   deleteGroup,
@@ -80,7 +82,7 @@ import {
   groupsFor,
   isNoteOwner,
   leaveGroup,
-  noteCreatedBy,
+  personKey,
   setChatSettings,
   updateGroup,
   visibilityFor,
@@ -142,6 +144,8 @@ function toBytes(value: unknown): Uint8Array | null {
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
   return null;
 }
+
+const NO_OWNER_YET = "Protect this note with a password first: whoever protects it becomes its owner.";
 
 export function attachSocketServer(httpServer: HttpServer) {
   const io = new Server(httpServer, {
@@ -434,6 +438,18 @@ export function attachSocketServer(httpServer: HttpServer) {
       reply({ ok: true, name });
     });
 
+    /** Who owns the note, as this device sees it. */
+    async function ownerFields(noteId: string, secret: unknown) {
+      const owner = await noteOwner(noteId);
+      return { owner: isNoteOwner(secret, owner.key), ownerId: owner.id, protectedNote: owner.locked };
+    }
+
+    /** The owner changed (protected, handed over, taken over, password removed): everyone re-checks. */
+    async function announceOwner(noteId: string) {
+      const owner = await noteOwner(noteId);
+      io.to(roomName(noteId)).emit("note:owner", { noteId, ownerId: owner.id, protectedNote: owner.locked });
+    }
+
     socket.on("note:join", async (input: { noteId?: unknown; token?: unknown; userId?: unknown; secret?: unknown }, ack: unknown) => {
       const reply = safeAck<JoinResult>(ack);
       const noteId = input?.noteId;
@@ -451,8 +467,8 @@ export function attachSocketServer(httpServer: HttpServer) {
         });
       }
       try {
-        // Whoever opens a brand-new note first becomes its owner (they can change chat settings).
-        if (!(await adminNoteSummary(noteId))) await noteCreatedBy(noteId, input.secret, input.userId);
+        // The owner (whoever protected it) opened it: remember when, so a long-gone owner can be replaced.
+        await markOwnerSeen(noteId, input.secret).catch(() => {});
         const result = await openNote(noteId, input.token);
         if (result.status === "locked") {
           clearTimer(socket, noteId);
@@ -553,6 +569,7 @@ export function attachSocketServer(httpServer: HttpServer) {
             relockMinutes: clearing ? null : relockMinutes,
           } satisfies LockStateEvent);
           reply({ ok: true, token: clearing ? "" : result.token, ...(result.recoveryCode ? { recoveryCode: result.recoveryCode } : {}) });
+          if (result.passwordChanged) await announceOwner(noteId);
         } catch (error) {
           if (error instanceof PasswordOwnerError) return reply({ ok: false, error: error.message, notOwner: true });
           if (error instanceof NoteInputError) return reply({ ok: false, error: error.message });
@@ -615,7 +632,15 @@ export function attachSocketServer(httpServer: HttpServer) {
           await clearSubscriptions(noteId, [typeof input.userId === "string" ? input.userId : null, result.ownerId]);
           const change = await passwordChangeInfo(noteId);
           for (const other of await othersInRoom(noteId, socket)) revoke(other, noteId, "password-set", change);
-          reply({ ok: true, token: result.token, note: result.note, byOwner: result.byOwner, ...(result.recoveryCode ? { recoveryCode: result.recoveryCode } : {}) });
+          reply({
+            ok: true,
+            token: result.token,
+            note: result.note,
+            byOwner: result.byOwner || Boolean(result.tookOver),
+            ...(result.tookOver ? { tookOver: true } : {}),
+            ...(result.recoveryCode ? { recoveryCode: result.recoveryCode } : {}),
+          });
+          if (result.tookOver) await announceOwner(noteId);
           if (!result.byOwner && result.ownerId) {
             const base = (process.env.PUBLIC_URL ?? "").replace(/\/+$/, "");
             void sendPush(
@@ -623,7 +648,9 @@ export function attachSocketServer(httpServer: HttpServer) {
               new Set(),
               {
                 title: `Password reset · ${await noteLabel(noteId)}`,
-                body: `${change?.by ?? "Someone"} reset the password with the recovery code`,
+                body: result.tookOver
+                  ? `${change?.by ?? "Someone"} used the recovery code and is now the owner (you hadn’t opened it in ${OWNER_IDLE_DAYS} days)`
+                  : `${change?.by ?? "Someone"} reset the password with the recovery code`,
                 tag: `lock:${noteId}`,
                 url: `${base}/${noteId}`,
                 topic: `lock-${noteId}`.slice(0, 32),
@@ -637,6 +664,27 @@ export function attachSocketServer(httpServer: HttpServer) {
         }
       },
     );
+
+    // The owner hands the note over to someone else who has opened its chat.
+    socket.on("note:transfer-owner", async (input: { noteId?: unknown; secret?: unknown; to?: unknown }, ack: unknown) => {
+      const reply = safeAck<object>(ack);
+      if (!hasAccess(socket, input?.noteId)) return reply({ ok: false, error: "No access" });
+      const noteId = input.noteId;
+      const to = cleanUser(input.to);
+      if (!to) return reply({ ok: false, error: "Choose someone." });
+      try {
+        const key = await personKey(noteId, to.id);
+        if (!key) return reply({ ok: false, error: `${to.name} needs to open the chat here first.` });
+        await transferNoteOwner(noteId, { key, id: to.id, name: to.name }, { secret: input.secret });
+        reply({ ok: true });
+        await announceOwner(noteId);
+      } catch (error) {
+        if (error instanceof PasswordOwnerError) return reply({ ok: false, error: "Only the note’s owner can hand it over." });
+        if (error instanceof NoteInputError) return reply({ ok: false, error: error.message });
+        console.error("note:transfer-owner failed", error);
+        reply({ ok: false, error: "Couldn’t hand it over. Try again." });
+      }
+    });
 
     // ---- media manager ----
     socket.on("note:files", async (input: { noteId?: unknown }, ack: unknown) => {
@@ -717,7 +765,7 @@ export function attachSocketServer(httpServer: HttpServer) {
           messages: await visibleMessages(noteId, canSee),
           groups: await groupsFor(noteId, viewer?.id ?? null),
           settings: await chatSettings(noteId),
-          owner: await isNoteOwner(noteId, input.secret, await passwordOwnerKey(noteId)),
+          ...(await ownerFields(noteId, input.secret)),
           ...(idTaken ? { idTaken: true } : {}),
         });
       } catch (error) {
@@ -923,11 +971,11 @@ export function attachSocketServer(httpServer: HttpServer) {
       const noteId = input.noteId;
       const raw = input.settings as { historyForNewcomers?: unknown } | undefined;
       if (typeof raw?.historyForNewcomers !== "boolean") return reply({ ok: false, error: "Invalid settings" });
-      const ownerKey = await passwordOwnerKey(noteId);
-      if (!(await isNoteOwner(noteId, input.secret, ownerKey))) {
-        return reply({ ok: false, error: "Only the note’s owner can change chat settings." });
+      const owner = await noteOwner(noteId);
+      if (!isNoteOwner(input.secret, owner.key)) {
+        return reply({ ok: false, error: owner.locked ? "Only the note’s owner can change chat settings." : NO_OWNER_YET });
       }
-      const settings = await setChatSettings(noteId, { historyForNewcomers: raw.historyForNewcomers }, input.secret, ownerKey);
+      const settings = await setChatSettings(noteId, { historyForNewcomers: raw.historyForNewcomers });
       io.to(roomName(noteId)).emit("note:chat-settings", { noteId, settings });
       reply({ ok: true, settings });
     });
@@ -960,12 +1008,11 @@ export function attachSocketServer(httpServer: HttpServer) {
         groupAction(input, ack, async (noteId, me) => {
           const user = cleanUser(input.user);
           if (!user || user.id !== me) throw new ChatMetaError("Set your name in Chat first.");
-          // Only the note's owner (whoever created it) makes private groups.
-          const ownerKey = await passwordOwnerKey(noteId);
-          if (!(await isNoteOwner(noteId, input.secret, ownerKey))) {
-            throw new ChatMetaError("Only the note’s owner can make private groups.");
+          // Only the note's owner (whoever protected it with a password) makes private groups.
+          const owner = await noteOwner(noteId);
+          if (!isNoteOwner(input.secret, owner.key)) {
+            throw new ChatMetaError(owner.locked ? "Only the note’s owner can make private groups." : NO_OWNER_YET);
           }
-          await claimOwnerIfUnset(noteId, input.secret, ownerKey);
           const blocked = typeof input.name === "string" ? findBlocked(input.name) : null;
           if (blocked) throw new ChatMetaError(blockedMessage(blocked));
           const result = await createGroup(noteId, { name: input.name, members: input.members, historyForNew: input.historyForNew }, shownUser(user), input.secret);
@@ -1152,6 +1199,12 @@ export function attachSocketServer(httpServer: HttpServer) {
     },
     passwordRemoved: (noteId) => {
       io.to(roomName(noteId)).emit("note:lock-state", { noteId, locked: false, relockMinutes: null } satisfies LockStateEvent);
+      io.to(roomName(noteId)).emit("note:owner", { noteId, ownerId: null, protectedNote: false });
+    },
+    ownerChanged: (noteId) => {
+      void noteOwner(noteId).then((owner) =>
+        io.to(roomName(noteId)).emit("note:owner", { noteId, ownerId: owner.id, protectedNote: owner.locked }),
+      );
     },
   });
 

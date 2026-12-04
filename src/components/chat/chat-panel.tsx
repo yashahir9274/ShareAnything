@@ -17,7 +17,7 @@ import { useDialogs } from "@/components/dialogs";
 import { FilePreview } from "@/components/media/file-preview";
 import { Modal } from "@/components/media/modal";
 import { CHAT_LIMITS, type AwayUser, type ChatMessage, type ChatUser } from "@/lib/chat";
-import { PeoplePanel } from "./people-panel";
+import { PeoplePanel, type Ownership } from "./people-panel";
 import { fileRawUrl, formatBytes, type NoteFile } from "@/lib/files";
 import { MessageAttachments, PendingAttachments, type PendingAttachment } from "./chat-attachments";
 import { VOICE_MAX_SECONDS, canRecordVoice, clock, useVoiceRecorder } from "./voice";
@@ -55,6 +55,8 @@ import { Avatar } from "./avatars";
 type ChatPanelProps = {
   /** The row of chats (Everyone + private groups), shown under the header. */
   channelBar?: ReactNode;
+  /** Who owns the note, and handing it over (shown in the people list). */
+  ownership?: Ownership;
   /** Shown when the open chat has no messages yet (e.g. a new group). */
   emptyHint?: string;
   /** Scroll to this message once it's on screen (opened from a notification). */
@@ -129,6 +131,7 @@ export function ChatPanel({
   focusMessage,
   onFocusDone,
   channelBar,
+  ownership,
   emptyHint,
 }: ChatPanelProps) {
   const dialogs = useDialogs();
@@ -731,7 +734,7 @@ export function ChatPanel({
         <div className="flex min-w-0 items-center gap-3">
           {/* Phones: the tab already says "Chat", so the title gives its row to the messages. */}
           <h2 className="hidden font-display text-3xl tracking-tight text-ink sm:block">Chat</h2>
-          <PeoplePanel online={online} away={away} meId={identity?.id} />
+          <PeoplePanel online={online} away={away} meId={identity?.id} ownership={ownership} />
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {identity ? (

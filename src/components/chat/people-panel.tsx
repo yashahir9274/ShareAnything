@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useDialogs } from "@/components/dialogs";
 import { Avatar, AvatarStack } from "./avatars";
 import type { AwayUser, ChatUser } from "@/lib/chat";
 
@@ -66,11 +67,61 @@ function NotifyMark({ on, name }: { on: boolean; name: string }) {
   );
 }
 
+export type Ownership = {
+  ownerId: string | null;
+  /** The note has a password (only then does it have an owner). */
+  protectedNote: boolean;
+  isOwner: boolean;
+  onMakeOwner: (user: ChatUser) => Promise<string | null>;
+};
+
+function OwnerTag() {
+  return <span className="ml-1.5 rounded-full bg-accent/10 px-1.5 py-px text-[10px] font-semibold text-accent">Owner</span>;
+}
+
+/** The owner's "make them the owner" button on someone else's row. */
+function MakeOwnerButton({ user, onMakeOwner }: { user: ChatUser; onMakeOwner: (user: ChatUser) => Promise<string | null> }) {
+  const dialogs = useDialogs();
+  return (
+    <button
+      type="button"
+      title={`Make ${user.name} the owner`}
+      aria-label={`Make ${user.name} the owner`}
+      onClick={async () => {
+        const ok = await dialogs.confirm({
+          title: `Make ${user.name} the owner?`,
+          message: `${user.name} will manage the password, private groups and chat settings. You won’t any more, and your recovery code stops working.`,
+          confirmLabel: "Make owner",
+        });
+        if (!ok) return;
+        const problem = await onMakeOwner(user);
+        if (problem) dialogs.notify(problem, "error");
+        else dialogs.notify(`${user.name} is the owner now`);
+      }}
+      className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-muted transition hover:bg-paper hover:text-accent"
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" />
+      </svg>
+    </button>
+  );
+}
+
+/** One line at the bottom: who owns the note, or how to become its owner. */
+function OwnerNote({ ownership, ownerName }: { ownership: Ownership; ownerName: string | null }) {
+  const text = !ownership.protectedNote
+    ? "No owner yet. Whoever protects this note with a password becomes its owner and can make private groups."
+    : ownership.isOwner
+      ? "You’re the owner: you manage the password, private groups and chat settings. Tap the crown to hand it over."
+      : `${ownerName ?? "Whoever protected this note"} is the owner.`;
+  return <p className="mx-2 mt-2 border-t border-line pt-2 text-[11px] leading-4 text-ink-muted">{text}</p>;
+}
+
 /**
  * "4 here" in the Chat header. Opens one simple list: who's here now, and who was here
  * recently ("Left 5 min ago"), with a bell or crossed-out bell for whether they get notifications.
  */
-export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: AwayUser[]; meId?: string }) {
+export function PeoplePanel({ online, away, meId, ownership }: { online: ChatUser[]; away: AwayUser[]; meId?: string; ownership?: Ownership }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const nowMs = useNow();
@@ -93,6 +144,11 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
 
   // You first, then everyone else here.
   const here = [...online].sort((a, b) => Number(b.id === meId) - Number(a.id === meId));
+  const isOwnerRow = (id: string) => Boolean(ownership?.protectedNote && ownership.ownerId === id);
+  const canHandOver = (id: string) => Boolean(ownership?.isOwner && id !== meId && !isOwnerRow(id));
+  const ownerName = ownership?.ownerId
+    ? (online.find((u) => u.id === ownership.ownerId)?.name ?? away.find((a) => a.user.id === ownership.ownerId)?.user.name ?? null)
+    : null;
 
   return (
     <div ref={wrapRef} className="relative min-w-0">
@@ -125,12 +181,14 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
                 <span className="block truncate text-sm text-ink">
                   {user.name}
                   {user.id === meId ? <span className="ml-1 text-ink-muted">(you)</span> : null}
+                  {isOwnerRow(user.id) ? <OwnerTag /> : null}
                 </span>
                 <span className="flex items-center gap-1.5 text-[11px] text-teal">
                   <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden />
                   Here now
                 </span>
               </span>
+              {ownership && canHandOver(user.id) ? <MakeOwnerButton user={user} onMakeOwner={ownership.onMakeOwner} /> : null}
             </div>
           ))}
 
@@ -146,14 +204,17 @@ export function PeoplePanel({ online, away, meId }: { online: ChatUser[]; away: 
                     <span className="block truncate text-sm text-ink">
                       {user.name}
                       {user.id === meId ? <span className="ml-1 text-ink-muted">(you, on another device)</span> : null}
+                      {isOwnerRow(user.id) ? <OwnerTag /> : null}
                     </span>
                     <span className="block text-[11px] text-ink-muted">Left {lastSeenLabel(lastSeen, nowMs)}</span>
                   </span>
+                  {ownership && canHandOver(user.id) ? <MakeOwnerButton user={user} onMakeOwner={ownership.onMakeOwner} /> : null}
                   <NotifyMark on={Boolean(notified)} name={user.name} />
                 </div>
               ))}
             </>
           ) : null}
+          {ownership ? <OwnerNote ownership={ownership} ownerName={ownerName} /> : null}
         </div>
       ) : null}
     </div>

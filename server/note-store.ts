@@ -48,6 +48,8 @@ type StoredNoteV2 = {
   recovery?: PasswordRecord | null;
   /** Who last changed the password, and how (shown on the lock screen). */
   passwordChange?: PasswordChangeInfo | null;
+  /** When the owner last opened the note (after a long absence, the recovery code can take it over). */
+  ownerSeenAt?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Base64 of Y.encodeStateAsUpdate(doc). */
@@ -76,6 +78,7 @@ type LiveNote = {
   passwordOwnerId: string | null;
   recovery: PasswordRecord | null;
   passwordChange: PasswordChangeInfo | null;
+  ownerSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
   /** False until the first change; untouched notes are never written to disk. */
@@ -144,6 +147,7 @@ async function loadNote(id: string): Promise<LiveNote> {
     passwordOwnerId: null,
     recovery: null,
     passwordChange: null,
+    ownerSeenAt: null,
     createdAt: now,
     updatedAt: now,
     exists: false,
@@ -174,6 +178,8 @@ async function loadNote(id: string): Promise<LiveNote> {
     base.passwordOwnerId = data.passwordOwnerId ?? null;
     base.recovery = data.recovery ?? null;
     base.passwordChange = data.passwordChange ?? null;
+    // Notes from before this was tracked: count the owner as seen now.
+    base.ownerSeenAt = data.ownerSeenAt ?? (data.passwordOwner ? now : null);
     return base;
   }
 
@@ -219,6 +225,7 @@ function saveNow(note: LiveNote): Promise<void> {
       passwordOwnerId: note.passwordOwnerId,
       recovery: note.recovery,
       passwordChange: note.passwordChange,
+      ownerSeenAt: note.ownerSeenAt,
       createdAt: note.createdAt,
       updatedAt: note.updatedAt,
       ydoc: Buffer.from(Y.encodeStateAsUpdate(note.doc)).toString("base64"),
@@ -512,7 +519,56 @@ export async function passwordOwnership(id: string, secret: unknown) {
     mine: Boolean(note.password && (!note.passwordOwner || (key && key === note.passwordOwner))),
     hasRecovery: Boolean(note.recovery),
     change: note.passwordChange,
+    ownerId: note.password ? note.passwordOwnerId : null,
   };
+}
+
+/** The note's owner: whoever protected it with a password. No password, no owner. */
+export async function noteOwner(id: string): Promise<{ key: string | null; id: string | null; locked: boolean }> {
+  const note = await getLive(id);
+  if (!note.password) return { key: null, id: null, locked: false };
+  return { key: note.passwordOwner, id: note.passwordOwnerId, locked: true };
+}
+
+/** After this long without the owner opening the note, the recovery code also takes over ownership. */
+export const OWNER_IDLE_DAYS = 30;
+function ownerIdle(note: LiveNote) {
+  const seen = note.ownerSeenAt ? Date.parse(note.ownerSeenAt) : NaN;
+  return !note.passwordOwner || (Number.isFinite(seen) && Date.now() - seen > OWNER_IDLE_DAYS * 86_400_000);
+}
+
+/** The owner opened the note: remember when (saved at most once an hour). */
+export async function markOwnerSeen(id: string, secret: unknown) {
+  const note = await getLive(id);
+  const key = ownerKey(secret);
+  if (!note.password || !key || key !== note.passwordOwner) return;
+  const last = note.ownerSeenAt ? Date.parse(note.ownerSeenAt) : 0;
+  if (Date.now() - last < 3_600_000) return;
+  note.ownerSeenAt = new Date().toISOString();
+  note.dirty = true;
+  scheduleSave(note);
+}
+
+/**
+ * The owner hands the note over to someone else in it (`to.key`: that person's device key).
+ * The old recovery code stops working; the new owner can make a fresh one. `force`: the site admin.
+ */
+export async function transferNoteOwner(
+  id: string,
+  to: { key: string; id: string; name: string },
+  options: { secret?: unknown; force?: boolean } = {},
+) {
+  const note = await getLive(id);
+  if (!note.password) throw new NoteInputError("Protect the note with a password first.");
+  if (!options.force && (!note.passwordOwner || ownerKey(options.secret) !== note.passwordOwner)) {
+    throw new PasswordOwnerError();
+  }
+  note.passwordOwner = to.key;
+  note.passwordOwnerId = to.id;
+  note.ownerSeenAt = new Date().toISOString();
+  note.recovery = null;
+  note.dirty = true;
+  await saveNow(note);
 }
 
 /** The password owner's key: the fallback note owner for notes from before owners existed. */
@@ -565,13 +621,16 @@ export async function setNotePassword(
     note.passwordOwnerId = null;
     note.recovery = null;
     note.passwordChange = null;
+    note.ownerSeenAt = null;
   } else if (password !== undefined) {
+    const first = !note.password;
     note.password = await hashPassword(password);
     note.passwordOwner = key;
     note.passwordOwnerId = options.by?.id ?? null;
+    note.ownerSeenAt = new Date().toISOString();
     recoveryCode = newRecoveryCode();
     note.recovery = await hashPassword(normalizeRecoveryCode(recoveryCode));
-    note.passwordChange = { by: options.by?.name ?? "Someone", at: new Date().toISOString(), how: "changed" };
+    note.passwordChange = { by: options.by?.name ?? "Someone", at: new Date().toISOString(), how: first ? "protected" : "changed" };
   } else if (!note.passwordOwner && key) {
     note.passwordOwner = key; // an older lock: whoever manages it first owns it
   }
@@ -595,7 +654,16 @@ export async function recoverNote(
   proof: { code?: unknown; secret?: unknown },
   newPassword: string,
   by: { id: string; name: string } | null,
-): Promise<{ token: string; issuedAt: number; note: NoteSnapshot; recoveryCode?: string; byOwner: boolean; ownerId: string | null } | null> {
+): Promise<{
+  token: string;
+  issuedAt: number;
+  note: NoteSnapshot;
+  recoveryCode?: string;
+  byOwner: boolean;
+  ownerId: string | null;
+  /** The owner had been away a long time: whoever used the code is the owner now. */
+  tookOver?: boolean;
+} | null> {
   const note = await getLive(id);
   if (!note.password) return null;
   const key = ownerKey(proof.secret);
@@ -604,13 +672,25 @@ export async function recoverNote(
   const byCode = code.length >= 8 && note.recovery ? await verifyPassword(note.recovery, code) : false;
   const byDevice = !code && isOwner;
   if (!byCode && !byDevice) return null;
-  // Older locks with no owner yet: whoever resets them becomes the owner.
-  if (isOwner || !note.passwordOwner) {
+  // Older locks with no owner yet, or an owner away for a long time: whoever resets it becomes the owner.
+  const tookOver = !isOwner && byCode && Boolean(key) && ownerIdle(note);
+  if (isOwner || tookOver) {
+    const previousOwnerId = note.passwordOwnerId;
     const result = await setNotePassword(id, newPassword, note.relockMinutes, { secret: proof.secret, force: true, by });
-    note.passwordChange = { by: by?.name ?? "The owner", at: new Date().toISOString(), how: "changed" };
+    note.passwordChange = tookOver
+      ? { by: by?.name ?? "Someone", at: new Date().toISOString(), how: "taken-over" }
+      : { by: by?.name ?? "The owner", at: new Date().toISOString(), how: "changed" };
     note.dirty = true;
     await saveNow(note);
-    return { token: result.token, issuedAt: result.issuedAt, note: snapshot(note), recoveryCode: result.recoveryCode, byOwner: true, ownerId: note.passwordOwnerId };
+    return {
+      token: result.token,
+      issuedAt: result.issuedAt,
+      note: snapshot(note),
+      recoveryCode: result.recoveryCode,
+      byOwner: !tookOver,
+      ownerId: tookOver ? previousOwnerId : note.passwordOwnerId,
+      ...(tookOver ? { tookOver: true } : {}),
+    };
   }
   note.password = await hashPassword(newPassword);
   note.recovery = null; // used up
@@ -737,6 +817,8 @@ export async function adminNoteDetail(id: string) {
     relockMinutes: note.relockMinutes,
     createdAt: note.createdAt,
     updatedAt: note.updatedAt,
+    ownerId: note.password ? note.passwordOwnerId : null,
+    ownerSeenAt: note.password ? note.ownerSeenAt : null,
   };
 }
 

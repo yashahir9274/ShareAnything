@@ -156,7 +156,7 @@ function SettingsDialog({ settings, onSave, onClose }: { settings: ChatSettings;
             </span>
           </span>
         </label>
-        <p className="text-xs leading-5 text-ink-muted">Only you can change this, because you created this note. Private groups have their own setting.</p>
+        <p className="text-xs leading-5 text-ink-muted">Only you can change this, because you’re this note’s owner. Private groups have their own setting.</p>
         {error ? <p className="text-sm text-danger">{error}</p> : null}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 text-sm font-medium text-ink-muted transition hover:text-ink">

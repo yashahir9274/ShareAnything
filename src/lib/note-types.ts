@@ -48,7 +48,7 @@ export type AckResult<T = object> =
   | { ok: false; error: string; resync?: boolean };
 
 /** Who last changed a note's password, and how (shown on the lock screen). */
-export type PasswordChangeInfo = { by: string; at: string; how: "changed" | "reset" };
+export type PasswordChangeInfo = { by: string; at: string; how: "changed" | "reset" | "protected" | "taken-over" };
 
 export type JoinResult =
   | { ok: true; status: "open"; note: NoteSnapshot }

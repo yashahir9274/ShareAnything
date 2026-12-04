@@ -10,6 +10,7 @@ import { adminDeleteNoteFiles, adminFileTotals, deleteFile, listFiles } from "./
 import {
   adminDeleteNote,
   adminNoteDetail,
+  transferNoteOwner,
   adminNoteIds,
   adminNoteSummary,
   serverSecret,
@@ -18,7 +19,7 @@ import {
 import { adminDeletePush, adminDevices, adminPushTotal, subscribedUserIds } from "./push";
 import { adminDeleteSeen } from "./seen-store";
 import { adminDeleteRemoved, allowBack, removedPeople } from "./removed-store";
-import { adminDeleteChatMeta, adminGroups } from "./chat-meta";
+import { adminDeleteChatMeta, adminGroups, personKey } from "./chat-meta";
 import { cleanUser } from "../src/lib/chat";
 
 /**
@@ -325,6 +326,21 @@ async function route(req: IncomingMessage, res: ServerResponse, path: string, ur
         removed,
         devices,
       });
+    }
+    // Make someone the note's owner (they must have opened its chat, so their device is known).
+    if (rest === "/owner" && method === "POST") {
+      const body = (await readJson(req, 4096).catch(() => ({}))) as { user?: unknown };
+      const user = cleanUser(body.user);
+      if (!user) return sendJson(res, 400, { error: "Invalid person" });
+      const key = await personKey(id, user.id);
+      if (!key) return sendJson(res, 400, { error: user.name + " hasn’t opened this note’s chat yet." });
+      try {
+        await transferNoteOwner(id, { key, id: user.id, name: user.name }, { force: true });
+      } catch (error) {
+        return sendJson(res, 400, { error: error instanceof Error ? error.message : "Couldn’t change the owner." });
+      }
+      adminSocket()?.ownerChanged(id);
+      return sendJson(res, 200, { ok: true });
     }
     // Remove a person: sent out now, and kept out of this note.
     if (rest === "/people/remove" && method === "POST") {

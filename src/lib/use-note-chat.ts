@@ -35,8 +35,11 @@ export function useNoteChat(options: {
   const channelRef = useRef<string | null>(null);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [settings, setSettings] = useState<ChatSettings>(DEFAULT_CHAT_SETTINGS);
-  /** You're the note's owner (you can change chat settings). */
+  /** You're the note's owner (whoever protected it with a password): chat settings, groups, hand-over. */
   const [isOwner, setIsOwner] = useState(false);
+  /** Who owns it (null: nobody yet, because it has no password). */
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [protectedNote, setProtectedNote] = useState(false);
   /** Your id is already used by another device in this note: groups aren't available here. */
   const [idTaken, setIdTaken] = useState(false);
   const [historyTick, setHistoryTick] = useState(0);
@@ -84,7 +87,16 @@ export function useNoteChat(options: {
       { noteId, ...(me ? { userId: me.id, secret: me.secret } : {}) },
       (
         result:
-          | { ok: true; messages: ChatMessage[]; groups?: ChatGroup[]; settings?: ChatSettings; owner?: boolean; idTaken?: boolean }
+          | {
+              ok: true;
+              messages: ChatMessage[];
+              groups?: ChatGroup[];
+              settings?: ChatSettings;
+              owner?: boolean;
+              ownerId?: string | null;
+              protectedNote?: boolean;
+              idTaken?: boolean;
+            }
           | { ok: false },
       ) => {
         if (cancelled || !result.ok) return;
@@ -92,6 +104,8 @@ export function useNoteChat(options: {
         setGroups(result.groups ?? []);
         setSettings(result.settings ?? DEFAULT_CHAT_SETTINGS);
         setIsOwner(Boolean(result.owner));
+        setOwnerId(result.ownerId ?? null);
+        setProtectedNote(Boolean(result.protectedNote));
         setIdTaken(Boolean(result.idTaken));
         const ids = new Set((result.groups ?? []).map((g) => g.id));
         if (channelRef.current && !ids.has(channelRef.current)) {
@@ -138,6 +152,14 @@ export function useNoteChat(options: {
       if (payload.noteId === noteId) setSettings(payload.settings);
     }
 
+    /** The owner changed (note protected, handed over, password removed): ask again who we are. */
+    function onOwner(payload: { noteId: string; ownerId: string | null; protectedNote: boolean }) {
+      if (payload.noteId !== noteId) return;
+      setOwnerId(payload.ownerId);
+      setProtectedNote(payload.protectedNote);
+      setHistoryTick((n) => n + 1);
+    }
+
     /** A message changed (e.g. someone reacted): swap in the new version. */
     function onChatUpdate(payload: { noteId: string; message: ChatMessage }) {
       if (payload.noteId !== noteId) return;
@@ -171,6 +193,7 @@ export function useNoteChat(options: {
     socket.on("note:typing", onTyping);
     socket.on("note:chat-groups", onGroups);
     socket.on("note:chat-settings", onSettings);
+    socket.on("note:owner", onOwner);
     return () => {
       cancelled = true;
       socket.off("note:chat-message", onChatMessage);
@@ -180,6 +203,7 @@ export function useNoteChat(options: {
       socket.off("note:typing", onTyping);
       socket.off("note:chat-groups", onGroups);
       socket.off("note:chat-settings", onSettings);
+      socket.off("note:owner", onOwner);
     };
   }, [noteId, enabled, connected, identity?.id, historyTick]);
 
@@ -314,6 +338,22 @@ export function useNoteChat(options: {
     [groupCall],
   );
 
+  /** Hand the note over to someone else (they become the owner; you don't). */
+  const transferOwner = useCallback(
+    (to: ChatUser) =>
+      new Promise<string | null>((resolve) => {
+        const me = identityRef.current;
+        if (!me?.secret) return resolve("Not ready yet");
+        getSocket()
+          .timeout(10000)
+          .emit("note:transfer-owner", { noteId, secret: me.secret, to: { id: to.id, name: to.name, color: to.color } }, (error: unknown, result: Ack) => {
+            if (error) return resolve("Couldn’t reach the server. Try again.");
+            resolve(result.ok ? null : result.error);
+          });
+      }),
+    [noteId],
+  );
+
   return {
     messages,
     loaded,
@@ -327,6 +367,9 @@ export function useNoteChat(options: {
     unread,
     settings,
     isOwner,
+    ownerId,
+    protectedNote,
+    transferOwner,
     idTaken,
     createGroup,
     updateGroup,

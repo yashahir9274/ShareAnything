@@ -187,6 +187,8 @@ main{min-width:0;min-height:0;display:grid}
 .person .pname{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .person .psub{grid-column:2;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
 .person .btn{grid-column:3;grid-row:1/span 2;height:32px;padding:0 11px}
+.person .pbtns{grid-column:3;grid-row:1/span 2;display:flex;gap:6px}
+.person .pbtns .btn{grid-column:auto;grid-row:auto}
 .person.gone .pname{color:var(--muted)}
 .person.device{grid-template-columns:28px 1fr}
 .tag.bad{color:var(--danger)}
@@ -692,19 +694,30 @@ dialog[open]{animation:pop .18s var(--ease)}
         });
         if (ok) run(() => api(path + "/people/remove", { method: "POST", body: JSON.stringify({ user }) }), () => { toast(user.name + " removed"); refresh(); });
       } }, icon("userx"), "Remove");
+      const isOwner = (user) => note.protected && note.ownerId === user.id;
+      const ownerTag = (user) => isOwner(user) ? el("span", { class: "tag" }, icon("usercheck"), "Owner") : null;
+      const ownerButton = (user) => !note.protected || isOwner(user) ? null : el("button", { class: "btn", "aria-label": "Make " + user.name + " the owner", onclick: async () => {
+        const ok = await confirmAction({
+          title: "Make " + user.name + " the owner?",
+          body: "They can change the password and manage the chat of /" + note.id + ". The current owner loses that, and the old recovery code stops working.",
+          action: "Make owner",
+        });
+        if (ok) run(() => api(path + "/owner", { method: "POST", body: JSON.stringify({ user }) }), () => { toast(user.name + " is the owner now"); refresh(); });
+      } }, icon("usercheck"), "Make owner");
+      const buttons = (user) => el("span", { class: "pbtns" }, ownerButton(user), removeButton(user));
       const group = (title, rows) => el("section", {}, el("h3", {}, title, el("span", { text: number(rows.length) })), ...rows);
       const sections = el("div", { class: "people" });
       if (people.here.length) {
         sections.append(group("Here now", people.here.map(({ user, notified }) => el("div", { class: "person" },
           avatarFor(user), el("span", { class: "pname", text: user.name }),
-          el("span", { class: "psub" }, el("span", { class: "tag live" }, icon("dot"), "In the note"), notified ? el("span", { class: "tag" }, icon("bell"), "Notifications on") : null),
-          removeButton(user)))));
+          el("span", { class: "psub" }, el("span", { class: "tag live" }, icon("dot"), "In the note"), ownerTag(user), notified ? el("span", { class: "tag" }, icon("bell"), "Notifications on") : null),
+          buttons(user)))));
       }
       if (people.away.length) {
         sections.append(group("Recently here", people.away.map(({ user, lastSeen, notified }) => el("div", { class: "person" },
           avatarFor(user), el("span", { class: "pname", text: user.name }),
-          el("span", { class: "psub" }, el("span", { text: "Last seen " + ago(lastSeen) }), notified ? el("span", { class: "tag" }, icon("bell"), "Notifications on") : null),
-          removeButton(user)))));
+          el("span", { class: "psub" }, el("span", { text: "Last seen " + ago(lastSeen) }), ownerTag(user), notified ? el("span", { class: "tag" }, icon("bell"), "Notifications on") : null),
+          buttons(user)))));
       }
       if (people.removed.length) {
         sections.append(group("Removed", people.removed.map(({ user, removedAt }) => el("div", { class: "person gone" },

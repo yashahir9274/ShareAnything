@@ -14,7 +14,7 @@ import { isValidNoteId } from "../src/lib/note-types";
 
 /**
  * Per-note chat structure, in .data/notes/<id>.chatmeta.json:
- *  - the note's owner (whoever created the note): may change the chat settings
+ *  (the note's owner is whoever protected it with a password: see note-store.ts)
  *  - chat settings (do newcomers see earlier messages?)
  *  - people: each id bound to one device key (so nobody can claim someone else's id to read
  *    their private groups), with when they first opened the chat
@@ -37,7 +37,6 @@ type StoredGroup = {
   createdAt: string;
 };
 type ChatMeta = {
-  owner?: { key: string; id: string } | null;
   settings: ChatSettings;
   /** When "newcomers see earlier messages" was switched off: only people first seen after this are affected. */
   historyOffSince?: string | null;
@@ -49,8 +48,6 @@ export class ChatMetaError extends Error {}
 
 const cache = new Map<string, Promise<ChatMeta>>();
 const locks = new Map<string, Promise<unknown>>();
-/** Who opened a brand-new note first (it becomes theirs once anything is saved). */
-const pendingOwner = new Map<string, { key: string; id: string }>();
 
 export function deviceKey(secret: unknown): string | null {
   if (typeof secret !== "string" || secret.length < 32 || secret.length > 128) return null;
@@ -75,14 +72,13 @@ function load(noteId: string): Promise<ChatMeta> {
       .then((raw) => {
         const data = JSON.parse(raw) as Partial<ChatMeta>;
         return {
-          owner: data.owner ?? null,
           historyOffSince: data.historyOffSince ?? null,
           settings: { ...DEFAULT_CHAT_SETTINGS, ...(data.settings ?? {}) },
           people: data.people ?? {},
           groups: Array.isArray(data.groups) ? data.groups : [],
         };
       })
-      .catch(() => ({ owner: null, settings: { ...DEFAULT_CHAT_SETTINGS }, people: {}, groups: [] }));
+      .catch(() => ({ settings: { ...DEFAULT_CHAT_SETTINGS }, people: {}, groups: [] }));
     cache.set(noteId, entry);
   }
   return entry;
@@ -99,8 +95,6 @@ function withLock<T>(noteId: string, task: () => Promise<T>): Promise<T> {
 }
 
 async function save(noteId: string, meta: ChatMeta) {
-  if (!meta.owner && pendingOwner.has(noteId)) meta.owner = pendingOwner.get(noteId)!;
-  pendingOwner.delete(noteId);
   cache.set(noteId, Promise.resolve(meta));
   await fs.mkdir(NOTES_DIR, { recursive: true });
   const target = metaPath(noteId);
@@ -111,25 +105,12 @@ async function save(noteId: string, meta: ChatMeta) {
 
 // ---- owner -------------------------------------------------------------------
 
-/** A brand-new note was opened: remember who opened it first (they become its owner). */
-export async function noteCreatedBy(noteId: string, secret: unknown, userId: unknown) {
-  const key = deviceKey(secret);
-  if (!key || typeof userId !== "string") return;
-  const meta = await load(noteId);
-  if (!meta.owner && !pendingOwner.has(noteId)) pendingOwner.set(noteId, { key, id: userId });
-}
-
 /**
- * Is this device the note's owner? The creator; for notes from before owners existed, the
- * password owner (passed in), or nobody yet (then anyone may, and the first to change a
- * setting becomes the owner).
+ * Is this device the note's owner? The owner is whoever protected the note with a password
+ * (passed in). A note with no password has no owner: nobody manages its chat.
  */
-export async function isNoteOwner(noteId: string, secret: unknown, passwordOwnerKey: string | null) {
-  const key = deviceKey(secret);
-  const meta = await load(noteId);
-  const owner = meta.owner?.key ?? pendingOwner.get(noteId)?.key ?? passwordOwnerKey;
-  if (!owner) return Boolean(key);
-  return sameKey(owner, key);
+export function isNoteOwner(secret: unknown, passwordOwnerKey: string | null) {
+  return sameKey(passwordOwnerKey, deviceKey(secret));
 }
 
 // ---- people --------------------------------------------------------------------
@@ -158,28 +139,20 @@ export function bindPerson(noteId: string, userId: string, secret: unknown) {
   });
 }
 
+/** The device key bound to someone in this note (to hand the note over to them). */
+export async function personKey(noteId: string, userId: string): Promise<string | null> {
+  return (await load(noteId)).people[userId]?.key ?? null;
+}
+
 // ---- settings --------------------------------------------------------------------
 
 export async function chatSettings(noteId: string): Promise<ChatSettings> {
   return (await load(noteId)).settings;
 }
 
-/** Older notes with no owner yet: whoever first makes a group or changes a setting becomes it. */
-export function claimOwnerIfUnset(noteId: string, secret: unknown, ownerKeyIfUnset: string | null) {
-  const key = deviceKey(secret);
+export function setChatSettings(noteId: string, settings: ChatSettings) {
   return withLock(noteId, async () => {
     const meta = await load(noteId);
-    if (meta.owner || !key) return;
-    meta.owner = pendingOwner.get(noteId) ?? (ownerKeyIfUnset ? { key: ownerKeyIfUnset, id: "" } : { key, id: "" });
-    await save(noteId, meta);
-  });
-}
-
-export function setChatSettings(noteId: string, settings: ChatSettings, secret: unknown, ownerKeyIfUnset: string | null) {
-  const key = deviceKey(secret);
-  return withLock(noteId, async () => {
-    const meta = await load(noteId);
-    if (!meta.owner && key) meta.owner = pendingOwner.get(noteId) ?? (ownerKeyIfUnset ? { key: ownerKeyIfUnset, id: "" } : { key, id: "" });
     // Turning it off only affects people who come after: nobody loses what they could already see.
     if (meta.settings.historyForNewcomers && !settings.historyForNewcomers) meta.historyOffSince = new Date().toISOString();
     if (settings.historyForNewcomers) meta.historyOffSince = null;
@@ -350,7 +323,6 @@ export async function adminGroups(noteId: string): Promise<ChatGroup[]> {
 export async function adminDeleteChatMeta(noteId: string) {
   return withLock(noteId, async () => {
     cache.delete(noteId);
-    pendingOwner.delete(noteId);
     await fs.rm(metaPath(noteId), { force: true });
   });
 }

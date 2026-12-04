@@ -215,7 +215,7 @@ export function ProtectDialog({
   async function remove() {
     const ok = await dialogs.confirm({
       title: "Remove protection?",
-      message: "Anyone with the link will be able to open this note without a password.",
+      message: "Anyone with the link will be able to open this note without a password. You also stop being its owner: whoever protects it next becomes the owner.",
       confirmLabel: "Remove",
       danger: true,
     });
@@ -261,7 +261,7 @@ export function ProtectDialog({
       <Modal title="Password protection" size="sm" onClose={onClose}>
         <div className="space-y-4 p-5 sm:p-6">
           <p className="text-sm leading-6 text-ink">
-            This note is protected. Only the person who set the password can change it, change when it locks again, or remove it.
+            This note is protected. Only its owner (whoever set the password) can change it, change when it locks again, or remove it.
           </p>
           <p className="text-sm leading-6 text-ink-muted">
             {relockMinutes ? `It locks again ${describeMinutes(relockMinutes)} after unlocking.` : "Once unlocked, it stays open until you close it."}
@@ -368,7 +368,7 @@ export function ProtectDialog({
             <p className="mt-0.5 text-xs leading-5 text-ink-muted">
               {hasRecovery
                 ? "Lets someone reset the password if it’s forgotten. Lost it? Make a new one."
-                : "Your recovery code was used to reset the password, so it no longer works. Make a new one."}
+                : "There’s no working recovery code (it was used, or the note was handed to you). Make one so the password can be reset if it’s forgotten."}
             </p>
             <button
               type="button"
@@ -379,6 +379,12 @@ export function ProtectDialog({
               {makingCode ? "Making…" : "New recovery code"}
             </button>
           </div>
+        ) : null}
+
+        {!locked ? (
+          <p className="text-xs leading-5 text-ink-muted">
+            You become this note’s owner: only you can change the password, make private groups and change chat settings. You can hand it over later.
+          </p>
         ) : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}

@@ -59,8 +59,9 @@ Copy `deploy/cloudpanel-setup.sh` to the server and run `sudo bash cloudpanel-se
    - Subdomain: *(empty)* · Domain: `shareanything.top` · Service: `HTTP` → `router:80`
    - Optional, the same again with subdomain `www`
    Cloudflare creates the DNS records (CNAME → `<tunnel-id>.cfargotunnel.com`) itself.
-4. GitHub → repo **Settings → Environments → production → Add secret** `TUNNEL_TOKEN` = the token.
-   The environment appears after the first workflow run that uses it; you can also create it there by hand.
+4. Save the token on the server (it lives only in the production folder's `.env`, never in GitHub):
+   `sudo bash /home/shareanytop/htdocs/shareanything.top/deploy/production/set-tunnel-token.sh` and paste it.
+   The script checks it's the token for `shareanything-prod` (not the tunnel ID), saves it and restarts the tunnel.
 5. Recommended: in the same `production` environment, set its own `ADMIN_PASSWORD` (and `ADMIN_PATH`) so staging and production admin logins differ. Anything not set there falls back to the repo secrets.
 6. Zone `shareanything.top` → **SSL/TLS: Full**, **Network → WebSockets: on** (default).
 
@@ -94,11 +95,10 @@ Repo secrets (both environments use them):
 | `SSH_PORT` | `22` (optional) |
 | `GIPHY_API_KEY`, `ADMIN_PASSWORD`, `ADMIN_PATH` | app settings |
 
-`production` environment secrets:
+`production` environment secrets (optional; the tunnel token is on the server, not here):
 
 | Secret | Value |
 | --- | --- |
-| `TUNNEL_TOKEN` | Cloudflare Tunnel token (required) |
 | `ADMIN_PASSWORD`, `ADMIN_PATH`, `GIPHY_API_KEY` | optional production-only values |
 
 `deploy/setup-github-secrets.ps1` sets the SSH repo secrets.

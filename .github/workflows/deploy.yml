@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/production'
     # Secrets set on the 'production' environment override repo secrets of the same name
-    # (e.g. a separate ADMIN_PASSWORD for production). TUNNEL_TOKEN must be set here.
+    # (e.g. a separate ADMIN_PASSWORD for production).
     environment:
       name: production
       url: https://shareanything.top
@@ -131,7 +131,6 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
-          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           ADMIN_PATH: ${{ secrets.ADMIN_PATH }}
@@ -153,7 +152,8 @@ jobs:
             -e "$RSYNC_RSH" \
             ./ "${SSH_USER}@${SSH_HOST}:${PATH_ON_SERVER}/"
 
-          for NAME in TUNNEL_TOKEN GIPHY_API_KEY ADMIN_PASSWORD ADMIN_PATH; do
+          # TUNNEL_TOKEN is not sent from here: it lives only in the server's .env (deploy/production/set-tunnel-token.sh).
+          for NAME in GIPHY_API_KEY ADMIN_PASSWORD ADMIN_PATH; do
             VALUE="${!NAME:-}"
             [ -n "$VALUE" ] || continue
             printf "%s='%s'\n" "$NAME" "$VALUE" | ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \

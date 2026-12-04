@@ -31,7 +31,7 @@ if [ "$ARG" = status ]; then
 fi
 
 if [ -z "$(env_get TUNNEL_TOKEN)" ]; then
-  echo "TUNNEL_TOKEN is not set in $(pwd)/.env: add the TUNNEL_TOKEN secret to the GitHub 'production' environment." >&2
+  echo "TUNNEL_TOKEN is not set in $(pwd)/.env: run on the server: sudo bash deploy/production/set-tunnel-token.sh" >&2
   exit 1
 fi
 

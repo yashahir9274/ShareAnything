@@ -47,7 +47,7 @@ export default function TermsPage() {
 
         <h2>Reporting a problem</h2>
         <p>
-          To report content that breaks these rules, send its link to <a href="mailto:shareanything.top@gmail.com">shareanything.top@gmail.com</a>.
+          To report content that breaks these rules, send its link to <a href="mailto:contact@shareanything.top">contact@shareanything.top</a>.
         </p>
 
         <h2>Governing law</h2>

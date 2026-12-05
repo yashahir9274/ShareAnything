@@ -75,7 +75,7 @@ export default function PrivacyPage() {
 
         <h2>Contact</h2>
         <p>
-          Questions or removal requests: <a href="mailto:shareanything.top@gmail.com">shareanything.top@gmail.com</a>.
+          Questions or removal requests: <a href="mailto:contact@shareanything.top">contact@shareanything.top</a>.
         </p>
       </Article>
     </SitePage>

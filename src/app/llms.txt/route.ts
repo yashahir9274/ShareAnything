@@ -21,7 +21,7 @@ Key facts:
 - Optional password per note, checked on the server, with automatic re-locking after 5 minutes to 30 days.
 - Works in any modern browser on phones and computers; can be installed to the home screen for notifications.
 - Notes and files are private by link and are not indexed by search engines.
-- Contact: shareanything.top@gmail.com
+- Contact: contact@shareanything.top
 
 ## Pages
 

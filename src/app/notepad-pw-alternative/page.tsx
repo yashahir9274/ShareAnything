@@ -5,9 +5,9 @@ import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   path: "/notepad-pw-alternative",
-  title: "A notepad.pw alternative with live editing, chat and files",
+  title: "A notepad.pw alternative with live editing",
   description:
-    "Like notepad.pw, ShareAnything is a free online notepad at its own link with an optional password. It adds real-time co-editing, chat, files up to 100 MB and an installable app.",
+    "Like notepad.pw, a free notepad at its own link with an optional password. ShareAnything adds live co-editing, chat and files up to 100 MB.",
 });
 
 /*

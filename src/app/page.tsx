@@ -122,6 +122,10 @@ export default function HomePage() {
 
       <section className="mx-auto w-full max-w-6xl px-5 pt-14 sm:px-8 sm:pt-24">
         <h1 className="max-w-[16ch] font-display text-[clamp(2.6rem,7.5vw,5.4rem)] leading-[0.98] tracking-tight text-ink">
+          {/* The eyebrow is part of the H1 so the heading says what the product is, in the words people search. */}
+          <span className="mb-4 block font-sans text-base font-semibold tracking-normal text-accent sm:text-lg">
+            Free online notepad<span className="sr-only">: </span>
+          </span>
           A notepad that lives at a link.
         </h1>
         <p className="mt-6 max-w-[58ch] text-[1.15rem] leading-8 text-ink-muted">

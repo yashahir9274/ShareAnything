@@ -16,21 +16,25 @@ export const SITE_NAME = "ShareAnything";
 export const SITE_SUMMARY =
   "ShareAnything is a free online notepad with no sign-up: pick a name, write, and share the link. People with the link can edit with you live, chat, and add files, and you can lock a note with a password.";
 
-/** The public pages, in the order they appear in the footer, sitemap and llms.txt. */
+/**
+ * The public pages, in the order they appear in the footer, sitemap and llms.txt.
+ * `updated` is the sitemap's lastmod: change it only when that page's content changes, so search engines keep trusting it.
+ */
 export const PUBLIC_PAGES = [
-  { path: "/", title: "Free online notepad you can share", summary: "What ShareAnything is and how to start a note." },
-  { path: "/how-it-works", title: "How it works", summary: "Make a note, share its link, write together, add files, lock it." },
-  { path: "/online-notepad", title: "Shared online notepad", summary: "Write together in real time from any browser, no account." },
+  { path: "/", title: "Free online notepad you can share", summary: "What ShareAnything is and how to start a note.", updated: "2026-12-05" },
+  { path: "/how-it-works", title: "How it works", summary: "Make a note, share its link, write together, add files, lock it.", updated: "2026-12-05" },
+  { path: "/online-notepad", title: "Shared online notepad", summary: "Write together in real time from any browser, no account.", updated: "2026-12-05" },
   {
     path: "/share-text-between-phone-and-pc",
     title: "Share text between phone and PC",
     summary: "Move text, links and photos from a phone to a computer (and back) with one short link.",
+    updated: "2026-12-05",
   },
-  { path: "/send-files-without-signup", title: "Send files without signing up", summary: "Share files up to 100 MB with a link and a QR code." },
-  { path: "/faq", title: "Questions and answers", summary: "Accounts, privacy, passwords, file limits and more." },
-  { path: "/notepad-pw-alternative", title: "notepad.pw alternative", summary: "How ShareAnything compares with notepad.pw." },
-  { path: "/privacy", title: "Privacy", summary: "What ShareAnything stores and who can see it." },
-  { path: "/terms", title: "Terms of use", summary: "The rules for using ShareAnything." },
+  { path: "/send-files-without-signup", title: "Send files without signing up", summary: "Share files up to 100 MB with a link and a QR code.", updated: "2026-12-05" },
+  { path: "/faq", title: "Questions and answers", summary: "Accounts, privacy, passwords, file limits and more.", updated: "2026-12-05" },
+  { path: "/notepad-pw-alternative", title: "notepad.pw alternative", summary: "How ShareAnything compares with notepad.pw.", updated: "2026-12-05" },
+  { path: "/privacy", title: "Privacy", summary: "What ShareAnything stores and who can see it.", updated: "2026-12-05" },
+  { path: "/terms", title: "Terms of use", summary: "The rules for using ShareAnything.", updated: "2026-12-05" },
 ] as const;
 
 export type PublicPath = (typeof PUBLIC_PAGES)[number]["path"];
@@ -44,9 +48,19 @@ export function pageMetadata({ path, title, description }: { path: PublicPath; t
     robots: SITE_INDEXABLE
       ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large" } }
       : { index: false, follow: false },
-    openGraph: { type: "website", siteName: SITE_NAME, url: path, title, description },
-    twitter: { card: "summary_large_image", title, description },
+    // A page's openGraph/twitter replace the root layout's entirely (Next merges metadata shallowly), which
+    // drops the image from app/opengraph-image.png and app/twitter-image.png. So every page names it again.
+    openGraph: { type: "website", siteName: SITE_NAME, url: path, title, description, images: [SHARE_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [{ ...SHARE_IMAGE, url: "/twitter-image.png" }] },
   };
 }
+
+/** The link-preview picture (src/app/opengraph-image.png), 1200 × 630. */
+const SHARE_IMAGE = {
+  url: "/opengraph-image.png",
+  width: 1200,
+  height: 630,
+  alt: "ShareAnything: a free online notepad you can share",
+};
 
 export const absoluteUrl = (path: string) => `${SITE_URL}${path === "/" ? "/" : path}`;

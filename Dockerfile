@@ -8,6 +8,10 @@ RUN npm ci
 
 FROM deps AS build
 WORKDIR /app
+# Baked into the prerendered pages: canonical links, sitemap, and whether search engines may index.
+ARG PUBLIC_URL=http://localhost:3000
+ARG SITE_INDEXABLE=0
+ENV PUBLIC_URL=$PUBLIC_URL SITE_INDEXABLE=$SITE_INDEXABLE
 COPY . .
 RUN npm run build
 

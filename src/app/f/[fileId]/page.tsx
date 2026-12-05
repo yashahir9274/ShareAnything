@@ -14,7 +14,7 @@ async function SharedFile({ params }: SharedFilePageProps) {
 }
 
 export const metadata = {
-  title: "Shared file — ShareAnything",
+  title: { absolute: "Shared file — ShareAnything" },
   description: "A file shared with you on ShareAnything.",
   robots: { index: false },
 };

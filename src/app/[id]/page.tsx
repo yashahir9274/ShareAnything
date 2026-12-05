@@ -18,7 +18,7 @@ async function NoteEditor({ params }: NotePageProps) {
 export async function generateMetadata({ params }: NotePageProps) {
   const { id } = await params;
   return {
-    title: `ShareAnything / ${id}`,
+    title: { absolute: `ShareAnything / ${id}` },
     description: "A shared note on ShareAnything.",
     // Installing from a note gives the one site-wide app (src/app/manifest.ts), which opens
     // the start screen. Old per-note installs keep working: /manifest/<id> is still served.

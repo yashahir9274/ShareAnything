@@ -21,6 +21,7 @@ x-app: &app
     PORT: "3000"
     HOST: "0.0.0.0"
     PUBLIC_URL: "https://shareanything.top"
+    SITE_INDEXABLE: "1"
     # The router sets X-Forwarded-For to Cloudflare's Cf-Connecting-IP (the real visitor).
     TRUST_PROXY: "1"
     SHAREANYTHING_MAX_FILE_MB: "${SHAREANYTHING_MAX_FILE_MB:-100}"

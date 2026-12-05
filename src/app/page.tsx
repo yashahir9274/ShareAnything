@@ -1,264 +1,260 @@
-"use client";
-
-import { useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { LogoMark } from "@/components/logo";
-import { InstallInstructions } from "@/components/install-app";
-import { requestNewNoteId } from "@/lib/new-note";
-import { isValidNoteId } from "@/lib/note-types";
-import { forgetNote, useInstallState, useOrigin, useRecentNotes } from "@/lib/install";
-import { setIdentityName, useIdentity } from "@/lib/identity";
-import { getSocket } from "@/lib/socket";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AddressBar, RecentNotesStrip } from "@/components/site/address-bar";
+import { FaqList } from "@/components/site/faq-list";
+import { JsonLd } from "@/components/site/json-ld";
+import { SitePage, StartNoteLink } from "@/components/site/site-chrome";
+import { FAQS } from "@/lib/faq";
+import {
+  SITE_NAME,
+  SITE_SUMMARY,
+  SITE_URL,
+  absoluteUrl,
+  pageMetadata,
+} from "@/lib/site";
 
 /**
- * The start screen. Phones and the installed app land here (the server sends "/" on a
- * computer straight to a new note): type a note's name to open it, start a new one,
- * or pick a recent note. Your name is set here once and used in every note.
+ * Home page: what ShareAnything is, readable by people, search engines and AI assistants.
+ * The installed app opens the start screen instead (/?app=1, see server/new-note-http.ts).
  */
 
-/** "team-plans", "/team-plans" or a full link → "team-plans". */
-function noteIdFrom(input: string): string | null {
-  let value = input.trim();
-  if (!value) return null;
-  try {
-    if (/^https?:\/\//i.test(value)) value = new URL(value).pathname;
-  } catch {
-    return null;
-  }
-  value = value.replace(/^\/+/, "").split(/[/?#]/)[0];
-  try {
-    value = decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-  return isValidNoteId(value) ? value : null;
-}
+const TITLE = "ShareAnything: free online notepad you can share, no sign-up";
+const DESCRIPTION =
+  "Write a note, share the link, and edit together live. Add files up to 100 MB, chat beside the note, and lock it with a password. Free, no account.";
 
-function ago(at: number) {
-  const minutes = Math.floor((Date.now() - at) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? "yesterday" : `${days} days ago`;
-}
+export const metadata: Metadata = {
+  ...pageMetadata({ path: "/", title: TITLE, description: DESCRIPTION }),
+  title: { absolute: TITLE },
+};
 
-async function nameProblem(name: string): Promise<string | null> {
-  try {
-    const result = (await getSocket().timeout(6000).emitWithAck("name:check", { name })) as { ok: boolean; error?: string };
-    return result.ok ? null : (result.error ?? "That name isn’t allowed.");
-  } catch {
-    return null; // offline: the chat checks again when you send
-  }
-}
+const FEATURES = [
+  {
+    name: "Write together, live",
+    text: "Everyone with the link sees each change as it’s typed. Two people writing at once both keep their words.",
+  },
+  {
+    name: "Files up to 100 MB",
+    text: "Drop in photos, videos, PDFs or code. Each file gets a preview and its own share page with a QR code.",
+  },
+  {
+    name: "Chat beside the note",
+    text: "Talk about the note without leaving it. See who’s online and who’s typing.",
+  },
+  {
+    name: "Password lock",
+    text: "Lock a note so only people with the password can open it, and have it lock again after a time you choose.",
+  },
+  {
+    name: "Formatting when you want it",
+    text: "Headings, lists, colours, highlights, images and YouTube videos. Or keep it plain text.",
+  },
+  {
+    name: "On every device",
+    text: "Works in any browser. Add it to your phone’s home screen to get notified about new messages and files.",
+  },
+];
 
-export default function StartScreen() {
-  const router = useRouter();
-  const identity = useIdentity();
-  const recent = useRecentNotes();
-  const { platform, installed, canPrompt } = useInstallState();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [address, setAddress] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const host = useOrigin().replace(/^https?:\/\//, "");
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState("");
-  const [nameError, setNameError] = useState("");
+const STEPS = [
+  {
+    name: "Pick a name",
+    text: "Type any name above, like trip-plans, or take a random one.",
+  },
+  {
+    name: "Write or drop files",
+    text: "The note saves itself as you type. There’s no save button.",
+  },
+  {
+    name: "Send the link",
+    text: "Whoever opens shareanything.top/trip-plans is in the same note, right away.",
+  },
+];
 
-  function open(event: FormEvent) {
-    event.preventDefault();
-    const id = noteIdFrom(address);
-    if (!id) {
-      setError(address.trim() ? "Use letters, numbers, - or _ (up to 64), like team-plans." : "Type a note’s name to open it.");
-      inputRef.current?.focus();
-      return;
-    }
-    setError("");
-    setBusy(true);
-    router.push(`/${id}`);
-  }
+const USES = [
+  {
+    href: "/share-text-between-phone-and-pc",
+    name: "Move text from your phone to your computer",
+    text: "Open the same note on both. Whatever you paste on one appears on the other.",
+  },
+  {
+    href: "/send-files-without-signup",
+    name: "Send a file without an account",
+    text: "Upload it, then send the link or show the QR code.",
+  },
+  {
+    href: "/online-notepad",
+    name: "Plan something together",
+    text: "Packing lists, meeting notes, a shared draft: everyone edits the same page.",
+  },
+];
 
-  async function startNew() {
-    setBusy(true);
-    try {
-      router.push(`/${await requestNewNoteId()}`);
-    } catch {
-      setBusy(false);
-      setError("Couldn’t start a new note. Check your connection and try again.");
-    }
-  }
-
-  async function saveName(event: FormEvent) {
-    event.preventDefault();
-    if (!nameDraft.trim()) {
-      setNameError("Enter a name.");
-      return;
-    }
-    const problem = await nameProblem(nameDraft);
-    if (problem) {
-      setNameError(problem);
-      return;
-    }
-    if (setIdentityName(nameDraft)) {
-      setNameError("");
-      setEditingName(false);
-    }
-  }
-
-  const askName = identity && (!identity.named || editingName);
-
+export default function HomePage() {
+  const host = SITE_URL.replace(/^https?:\/\//, "");
   return (
-    <div className="atmosphere min-h-dvh px-4 pb-10 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
-      <div className="mx-auto w-full max-w-md">
-        <header className="flex items-center gap-2.5 py-2">
-          <LogoMark className="h-10 w-10" />
-          <span className="font-display text-[1.5rem] leading-none tracking-tight text-ink">ShareAnything</span>
-        </header>
+    <SitePage path="/">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebSite",
+              "@id": `${absoluteUrl("/")}#website`,
+              name: SITE_NAME,
+              url: absoluteUrl("/"),
+              description: SITE_SUMMARY,
+            },
+            {
+              "@type": "WebApplication",
+              "@id": `${absoluteUrl("/")}#app`,
+              name: SITE_NAME,
+              url: absoluteUrl("/"),
+              description: SITE_SUMMARY,
+              applicationCategory: "ProductivityApplication",
+              operatingSystem: "Any (runs in a web browser)",
+              browserRequirements: "A modern web browser with JavaScript",
+              isAccessibleForFree: true,
+              offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+              featureList: FEATURES.map((feature) => feature.name),
+              image: absoluteUrl("/opengraph-image.png"),
+            },
+          ],
+        }}
+      />
 
-        <main className="mt-6 space-y-4">
-          <section className="editor-shell paper-grain rounded-[28px] border border-line bg-paper-elevated p-5 sm:p-6">
-            <h1 className="font-display text-[1.9rem] leading-tight text-ink">Open a note</h1>
-            <p className="mt-1.5 text-sm leading-6 text-ink-muted">Type the name from its link. A name nobody has used yet starts an empty note there.</p>
-            <form onSubmit={open} className="mt-4" noValidate>
-              <label htmlFor="note-address" className="sr-only">Note name</label>
-              <div className="flex items-stretch overflow-hidden rounded-2xl border border-line bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-                <span className="flex max-w-[45%] shrink items-center truncate pl-3.5 text-sm text-ink-muted" aria-hidden>
-                  {host}/
-                </span>
-                <input
-                  ref={inputRef}
-                  id="note-address"
-                  value={address}
-                  onChange={(event) => {
-                    setAddress(event.target.value);
-                    if (error) setError("");
-                  }}
-                  placeholder="note-name"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoComplete="off"
-                  spellCheck={false}
-                  enterKeyHint="go"
-                  inputMode="url"
-                  className="min-w-0 flex-1 bg-transparent py-3 pr-2 text-base text-ink outline-none placeholder:text-ink-muted/60"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="m-1.5 shrink-0 rounded-xl bg-strong px-4 text-sm font-semibold text-on-strong transition hover:bg-strong/90 disabled:opacity-60"
+      <section className="mx-auto w-full max-w-6xl px-5 pt-14 sm:px-8 sm:pt-24">
+        <h1 className="max-w-[16ch] font-display text-[clamp(2.6rem,7.5vw,5.4rem)] leading-[0.98] tracking-tight text-ink">
+          A notepad that lives at a link.
+        </h1>
+        <p className="mt-6 max-w-[58ch] text-[1.15rem] leading-8 text-ink-muted">
+          ShareAnything is a free online notepad with no sign-up. Write
+          something, send the link, and anyone who opens it can edit with you
+          live, chat, and add files.
+        </p>
+        <div className="mt-10 max-w-4xl">
+          <AddressBar host={host} />
+          <RecentNotesStrip />
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="features-title"
+        className="mx-auto mt-24 w-full max-w-6xl px-5 sm:mt-32 sm:px-8"
+      >
+        <h2
+          id="features-title"
+          className="font-display text-[clamp(1.8rem,3.6vw,2.6rem)] leading-tight text-ink"
+        >
+          What a note can do
+        </h2>
+        <dl className="mt-8 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature) => (
+            <div key={feature.name} className="border-t border-line py-6">
+              <dt className="text-[1.05rem] font-semibold text-ink">
+                {feature.name}
+              </dt>
+              <dd className="mt-2 leading-7 text-ink-muted">{feature.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section
+        aria-labelledby="steps-title"
+        className="mx-auto mt-20 w-full max-w-6xl px-5 sm:px-8"
+      >
+        <div className="paper-grain rounded-[32px] border border-line bg-paper-elevated px-6 py-10 sm:px-12 sm:py-14">
+          <h2
+            id="steps-title"
+            className="font-display text-[clamp(1.8rem,3.6vw,2.6rem)] leading-tight text-ink"
+          >
+            Three steps, no sign-up
+          </h2>
+          <ol className="mt-8 grid gap-8 sm:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <li key={step.name}>
+                <span
+                  className="grid h-10 w-10 place-items-center rounded-full bg-accent-soft font-display text-lg text-accent"
+                  aria-hidden
                 >
-                  Open
-                </button>
-              </div>
-              <p role="alert" className="mt-2 min-h-[1.25rem] text-sm text-danger">{error}</p>
-            </form>
-            <button
-              type="button"
-              onClick={() => void startNew()}
-              disabled={busy}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-[0.95rem] font-semibold text-white transition hover:brightness-105 disabled:opacity-60"
+                  {index + 1}
+                </span>
+                <h3 className="mt-4 text-[1.05rem] font-semibold text-ink">
+                  {step.name}
+                </h3>
+                <p className="mt-1.5 leading-7 text-ink-muted">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-10">
+            <Link
+              href="/how-it-works"
+              className="font-medium text-ink underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
             >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              New note
-            </button>
-          </section>
+              More on how it works
+            </Link>
+          </p>
+        </div>
+      </section>
 
-          {recent.length ? (
-            <section className="rounded-[24px] border border-line bg-surface/80 p-2" aria-labelledby="recent-title">
-              <h2 id="recent-title" className="px-3 pb-1 pt-2 text-sm font-semibold text-ink-muted">Recent notes</h2>
-              <ul>
-                {recent.map((note) => (
-                  <li key={note.id} className="group flex items-center gap-1 rounded-2xl transition hover:bg-paper">
-                    <button type="button" onClick={() => router.push(`/${note.id}`)} className="min-w-0 flex-1 px-3 py-2.5 text-left">
-                      <span className={`block truncate text-[0.95rem] font-medium ${note.title ? "text-ink" : "text-ink-muted"}`}>{note.title || "Untitled"}</span>
-                      <span className="mt-0.5 flex gap-2 text-xs text-ink-muted">
-                        <span className="truncate font-mono">/{note.id}</span>
-                        <span className="shrink-0">{ago(note.at)}</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => forgetNote(note.id)}
-                      aria-label={`Remove /${note.id} from recent notes`}
-                      title="Remove from this list"
-                      className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-muted transition hover:bg-ink/5 hover:text-ink"
-                    >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                        <path d="M6 6l12 12M18 6L6 18" />
-                      </svg>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+      <section
+        aria-labelledby="uses-title"
+        className="mx-auto mt-24 w-full max-w-6xl px-5 sm:px-8"
+      >
+        <h2
+          id="uses-title"
+          className="font-display text-[clamp(1.8rem,3.6vw,2.6rem)] leading-tight text-ink"
+        >
+          What people use it for
+        </h2>
+        <ul className="mt-6 divide-y divide-line border-y border-line">
+          {USES.map((use) => (
+            <li key={use.href}>
+              <Link
+                href={use.href}
+                className="group grid gap-1 py-6 sm:grid-cols-[minmax(0,22rem)_1fr] sm:gap-10"
+              >
+                <span className="text-[1.1rem] font-semibold text-ink transition group-hover:text-accent">
+                  {use.name}
+                </span>
+                <span className="leading-7 text-ink-muted">{use.text}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-          {identity ? (
-            <section className="rounded-[24px] border border-line bg-surface/80 p-4" aria-labelledby="name-title">
-              <h2 id="name-title" className="text-sm font-semibold text-ink-muted">Your name</h2>
-              {askName ? (
-                <form onSubmit={(event) => void saveName(event)} className="mt-2">
-                  <p className="mb-2 text-sm leading-6 text-ink-muted">People see it in chat. It’s remembered on this device for every note.</p>
-                  <div className="flex gap-2">
-                    <input
-                      value={nameDraft}
-                      onChange={(event) => {
-                        setNameDraft(event.target.value);
-                        if (nameError) setNameError("");
-                      }}
-                      placeholder="Your name"
-                      aria-label="Your name"
-                      maxLength={40}
-                      autoComplete="nickname"
-                      enterKeyHint="done"
-                      className="min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-base text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    />
-                    <button type="submit" className="shrink-0 rounded-full bg-strong px-4 text-sm font-semibold text-on-strong transition hover:bg-strong/90">
-                      Save
-                    </button>
-                  </div>
-                  {nameError ? <p role="alert" className="mt-2 text-sm text-danger">{nameError}</p> : null}
-                  {identity.named ? (
-                    <button type="button" onClick={() => setEditingName(false)} className="mt-2 text-sm text-ink-muted hover:text-ink">
-                      Cancel
-                    </button>
-                  ) : null}
-                </form>
-              ) : (
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: identity.color }} aria-hidden>
-                    {identity.name.trim().charAt(0).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-[0.95rem] font-medium text-ink">{identity.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNameDraft(identity.name);
-                      setEditingName(true);
-                    }}
-                    className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
-                  >
-                    Change
-                  </button>
-                </div>
-              )}
-            </section>
-          ) : null}
+      <section
+        aria-labelledby="faq-title"
+        className="mx-auto mt-24 w-full max-w-6xl px-5 sm:px-8"
+      >
+        <div className="max-w-3xl">
+          <h2
+            id="faq-title"
+            className="font-display text-[clamp(1.8rem,3.6vw,2.6rem)] leading-tight text-ink"
+          >
+            Questions
+          </h2>
+          <div className="mt-6">
+            <FaqList items={FAQS.slice(1, 6)} />
+          </div>
+          <p className="mt-6">
+            <Link
+              href="/faq"
+              className="font-medium text-ink underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
+            >
+              All questions and answers
+            </Link>
+          </p>
+        </div>
+      </section>
 
-          {!installed ? (
-            <section className="rounded-[24px] border border-line bg-surface/80 p-4" aria-labelledby="install-title">
-              <h2 id="install-title" className="mb-3 text-sm font-semibold text-ink-muted">
-                {platform === "desktop" ? "Get the app on your phone" : "Get the app"}
-              </h2>
-              <InstallInstructions platform={platform} canPrompt={canPrompt} compact />
-            </section>
-          ) : null}
-        </main>
-      </div>
-    </div>
+      <section className="mx-auto mt-24 w-full max-w-6xl px-5 sm:px-8">
+        <div className="flex flex-col items-start gap-6 rounded-[32px] bg-strong px-6 py-10 text-on-strong sm:flex-row sm:items-center sm:px-12">
+          <p className="mr-auto max-w-[24ch] font-display text-[clamp(1.6rem,3.2vw,2.3rem)] leading-tight">
+            Your next note is one click away.
+          </p>
+          <StartNoteLink className="h-12 px-6 text-base" />
+        </div>
+      </section>
+    </SitePage>
   );
 }

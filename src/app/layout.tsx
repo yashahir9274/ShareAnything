@@ -4,6 +4,7 @@ import { DialogProvider } from "@/components/dialogs";
 import { SceneBackground } from "@/components/scene-background";
 import { ThemeWatcher } from "@/components/theme-watcher";
 import { ViewportWatcher } from "@/components/viewport-watcher";
+import { SITE_URL } from "@/lib/site";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-boot";
 import "./globals.css";
 
@@ -26,12 +27,12 @@ const plexMono = IBM_Plex_Mono({
 });
 
 const description =
-  "Instant shared notes and files. Write together live, share anything with a link, and lock it with a password.";
+  "A free online notepad you can share with a link. Write together live, add files, and lock it with a password. No sign-up.";
 
 export const metadata: Metadata = {
   // Absolute URLs for link previews; set PUBLIC_URL to your domain in production.
-  metadataBase: new URL(process.env.PUBLIC_URL || "http://localhost:3000"),
-  title: "ShareAnything — Instant shared notes & files",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "ShareAnything: free online notepad you can share", template: "%s | ShareAnything" },
   description,
   applicationName: "ShareAnything",
   // iPhone/iPad: "Add to Home Screen" opens as its own app (needed there for notifications).
@@ -40,15 +41,16 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "ShareAnything",
-    title: "ShareAnything — Instant shared notes & files",
+    title: "ShareAnything: free online notepad you can share",
     description,
   },
   twitter: {
     card: "summary_large_image",
-    title: "ShareAnything — Instant shared notes & files",
+    title: "ShareAnything: free online notepad you can share",
     description,
   },
-  // Notes and files are private-by-link; keep them out of search engines.
+  // Notes and files are private-by-link; keep them out of search engines. Public pages opt in with
+  // pageMetadata() (src/lib/site.ts), and only on production.
   robots: { index: false, follow: false },
 };
 

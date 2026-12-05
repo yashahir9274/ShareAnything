@@ -1,34 +1,32 @@
-import type { IncomingMessage, ServerResponse } from "http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { allocateNoteId } from "./note-store";
 
 /**
- * The only two ways a new note id is created — both on the server, both
- * guaranteed not to land on an existing note:
- *   GET  /               → 307 redirect to a fresh note
- *   POST /api/notes/new  → { id } (used by the "New" button)
+ * New notes get their id here, never in the browser.
+ *
+ *   GET /new, GET /?new=1   → 307 to a brand-new note
+ *   POST /api/notes/new     → { id } (the "New note" buttons)
+ *   GET /?app=1             → the start screen (src/app/start), at the same address; the installed app opens it
+ *   GET /                   → the home page (src/app/page.tsx), for everyone, so search engines can read it
  */
 export function handleNewNoteRequest(req: IncomingMessage, res: ServerResponse): boolean {
   const url = new URL(req.url ?? "/", "http://local");
   const pathname = url.pathname;
-  const isRoot = pathname === "/" && (req.method === "GET" || req.method === "HEAD");
+  const isGet = req.method === "GET" || req.method === "HEAD";
   const isApi = pathname === "/api/notes/new" && req.method === "POST";
-  if (!isRoot && !isApi) return false;
+  const isNewPage = isGet && (pathname === "/new" || (pathname === "/" && url.searchParams.has("new")));
 
-  if (isRoot && !url.searchParams.has("new")) {
-    // The start screen (open a note by name, recent notes, install): the installed app
-    // opens /?app=1, and phones are sent there instead of straight into a new note.
-    if (url.searchParams.has("app")) return false; // rendered by Next (src/app/page.tsx)
-    if (/iPhone|iPad|iPod|Android/i.test(req.headers["user-agent"] ?? "")) {
-      res.writeHead(307, { Location: "/?app=1", "Cache-Control": "no-store", Vary: "User-Agent" });
-      res.end();
-      return true;
-    }
+  if (isGet && pathname === "/" && url.searchParams.has("app")) {
+    // Installed app (manifest start_url and older installs): show the start screen, keep the address.
+    req.url = `/start${url.search}`;
+    return false;
   }
+  if (!isApi && !isNewPage) return false;
 
   allocateNoteId()
     .then((id) => {
-      if (isRoot) {
-        res.writeHead(307, { Location: `/${id}`, "Cache-Control": "no-store" });
+      if (isNewPage) {
+        res.writeHead(307, { Location: `/${id}`, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
         res.end();
         return;
       }

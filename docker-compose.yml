@@ -8,7 +8,12 @@ name: shareanything
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        PUBLIC_URL: "https://shareanything.yashkumarram.com"
+        # Staging stays hidden from search engines and AI crawlers.
+        SITE_INDEXABLE: "0"
     image: shareanything:latest
     container_name: shareanything
     restart: unless-stopped

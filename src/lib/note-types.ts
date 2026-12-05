@@ -18,8 +18,31 @@ export function cleanRelockMinutes(value: unknown): number | null | undefined {
   return minutes >= 1 && minutes <= NOTE_LIMITS.relockMaxMinutes ? minutes : undefined;
 }
 
+/**
+ * Addresses used by the site's own pages (src/app/<name>/page.tsx), so no note can be made there.
+ * Add a name here whenever you add a page at the top level.
+ */
+export const RESERVED_NOTE_IDS: ReadonlySet<string> = new Set([
+  "new",
+  "start",
+  "faq",
+  "how-it-works",
+  "online-notepad",
+  "share-text-between-phone-and-pc",
+  "send-files-without-signup",
+  "notepad-pw-alternative",
+  "privacy",
+  "terms",
+  "about",
+  "blog",
+  "help",
+  "features",
+  "pricing",
+  "contact",
+]);
+
 export function isValidNoteId(id: unknown): id is string {
-  return typeof id === "string" && NOTE_LIMITS.idPattern.test(id);
+  return typeof id === "string" && NOTE_LIMITS.idPattern.test(id) && !RESERVED_NOTE_IDS.has(id.toLowerCase());
 }
 
 /** Sent when a client gets access to a note. `state` is a full Yjs update. */

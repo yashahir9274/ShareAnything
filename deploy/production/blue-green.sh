@@ -46,7 +46,7 @@ else
   NEXT=$([ "$ACTIVE" = blue ] && echo green || echo blue)
   TAG_VAR="$(echo "$NEXT" | tr a-z A-Z)_TAG"
   echo "Live: $ACTIVE. Deploying $TAG to $NEXT."
-  docker build -t "shareanything-prod:$TAG" .
+  docker build -t "shareanything-prod:$TAG"     --build-arg PUBLIC_URL=https://shareanything.top     --build-arg SITE_INDEXABLE=1     .
   env_set "$TAG_VAR" "$TAG"
 fi
 

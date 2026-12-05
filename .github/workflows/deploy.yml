@@ -10,6 +10,12 @@ on:
   pull_request:
     branches: [staging, production]
   workflow_dispatch:
+    inputs:
+      operation:
+        description: "deploy (default) builds and deploys the chosen branch. rollback-production switches production back to its previous slot, then purges the Cloudflare cache; run it on the production branch."
+        type: choice
+        options: [deploy, rollback-production]
+        default: deploy
 
 # One group per branch. A production deploy is never cancelled halfway through a blue-green switch.
 concurrency:
@@ -20,6 +26,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    if: inputs.operation != 'rollback-production'
     steps:
       - uses: actions/checkout@v4
 
@@ -43,7 +50,7 @@ jobs:
     name: Deploy staging
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/staging'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' && inputs.operation != 'rollback-production'
     environment:
       name: staging
       url: https://shareanything.yashkumarram.com
@@ -104,7 +111,7 @@ jobs:
     name: Deploy production (blue-green)
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/production'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/production' && inputs.operation != 'rollback-production'
     # Secrets set on the 'production' environment override repo secrets of the same name
     # (e.g. a separate ADMIN_PASSWORD for production).
     environment:
@@ -129,6 +136,7 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT }}
 
       - name: Sync, then switch slots
+        id: deploy
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -166,16 +174,24 @@ jobs:
             "cd '${PATH_ON_SERVER}' && bash deploy/production/blue-green.sh '${GITHUB_SHA::12}'"
 
       # Clear the public pages from Cloudflare's edge cache, so nobody gets HTML from the previous build.
-      # Skips itself until the CLOUDFLARE_PURGE_TOKEN secret exists (deploy/cloudflare/cache-rules.md).
+      # It also runs when the switch step failed, because blue-green.sh can fail after the router already points at
+      # the new slot; purging when nothing changed is harmless. While the CLOUDFLARE_CACHE_ENABLED repository variable
+      # isn't "true" (cache rule off), a missing token is skipped; once it's "true", a missing or rejected token fails
+      # the deploy (deploy/cloudflare/cache-rules.md). A failed purge fails the run; it never undoes the deploy.
       - name: Purge public pages from Cloudflare cache
+        id: purge
+        if: always() && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure' || steps.deploy.outcome == 'cancelled')
+        timeout-minutes: 10
         env:
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
           CLOUDFLARE_ZONE_ID: ff0d901a6e940251b0a5e3090a1c90f1
+          CLOUDFLARE_CACHE_ENABLED: ${{ vars.CLOUDFLARE_CACHE_ENABLED }}
         run: bash deploy/production/cloudflare-purge.sh
 
       # Ask IndexNow engines (Bing and others) to recrawl, but only when the public pages changed,
       # so unchanged pages aren't resubmitted on every deploy. A failure here never fails the deploy.
       - name: Notify IndexNow
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
         continue-on-error: true
         env:
           BEFORE: ${{ github.event.before }}
@@ -189,3 +205,67 @@ jobs:
             fi
           fi
           bash deploy/production/indexnow.sh
+
+      # Says which build is live and what state the cache is in (deploy/production/production-report.sh).
+      - name: Explain what happened
+        if: failure() || cancelled()
+        env:
+          OPERATION: deploy
+          SWITCH: ${{ steps.deploy.outcome }}
+          PURGE: ${{ steps.purge.outcome }}
+        run: bash deploy/production/production-report.sh
+
+  # Manual rollback: Actions → Deploy ShareAnything → Run workflow → branch "production", operation "rollback-production".
+  # Same as running `bash deploy/production/blue-green.sh rollback` on the server (that script is unchanged), followed by
+  # a Cloudflare purge so nobody gets cached pages from the build that was just taken down. It shares the deploy
+  # concurrency group, so it waits for a running production deploy instead of overlapping it.
+  rollback-production:
+    name: Roll back production (previous slot, then purge cache)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback-production' && github.ref == 'refs/heads/production'
+    environment:
+      name: production
+      url: https://shareanything.top
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+
+      - name: Switch back to the previous slot
+        id: rollback
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: bash deploy/production/rollback-remote.sh
+
+      # Runs whenever the rollback step ran, even if it failed after switching slots. Same rules as after a deploy:
+      # a failure here fails the run, and never undoes the rollback.
+      - name: Purge public pages from Cloudflare cache
+        id: purge
+        if: always() && (steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure' || steps.rollback.outcome == 'cancelled')
+        timeout-minutes: 10
+        env:
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ff0d901a6e940251b0a5e3090a1c90f1
+          CLOUDFLARE_CACHE_ENABLED: ${{ vars.CLOUDFLARE_CACHE_ENABLED }}
+        run: bash deploy/production/cloudflare-purge.sh
+
+      - name: Explain what happened
+        if: failure() || cancelled()
+        env:
+          OPERATION: rollback
+          SWITCH: ${{ steps.rollback.outcome }}
+          PURGE: ${{ steps.purge.outcome }}
+        run: bash deploy/production/production-report.sh

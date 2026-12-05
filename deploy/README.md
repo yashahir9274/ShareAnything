@@ -38,12 +38,35 @@ A hotfix that can't wait goes on staging too, then gets promoted. Production onl
 
 The two slots share one data volume, and for a few seconds during a switch both are running. A note edited during that window might lose those few seconds of edits. Deploy at a quiet time if that matters.
 
+When something fails, `blue-green.sh` says which slot is live on its last line (`LIVE SLOT: …`):
+
+- **Before the switch** (build, start, health check, `nginx -t`, or nginx not taking the new config): the new slot is
+  stopped, its previous image tag is put back in `.env` (so `rollback` still uses the last good image), and the live
+  slot is untouched: `LIVE SLOT: <old> (unchanged)`.
+- **After the switch** (tunnel start, router health check): nginx has confirmed the new slot, so it's recorded as live,
+  the old slot keeps running, and nothing is switched back automatically: `LIVE SLOT: <new> (confirmed by the router)`.
+  Roll back if needed.
+- **Unconfirmed**: if nginx can't say which slot it serves after a reload, nothing is stopped or rolled back
+  (`LIVE SLOT: UNKNOWN`), and further deploys and rollbacks refuse until the router answers again. `status` shows what
+  the router serves.
+
+The script asks nginx itself: `.bluegreen/upstream.conf` includes a tiny server on `127.0.0.1:8099` inside the router
+container (not reachable through the tunnel) that answers with the slot nginx has loaded.
+
 Over SSH, from `/home/shareanytop/htdocs/shareanything.top`:
 
 ```bash
 bash deploy/production/blue-green.sh status     # which slot is live, which images
 bash deploy/production/blue-green.sh rollback   # switch back to the previous slot (no rebuild)
+# Edge caching on (CLOUDFLARE_CACHE_ENABLED=true)? A rollback over SSH does NOT purge the cache. Purge right after,
+# from any machine with the purge token (or Cloudflare dashboard → Caching → Configuration → Purge Everything):
+CLOUDFLARE_PURGE_TOKEN=… CLOUDFLARE_ZONE_ID=ff0d901a6e940251b0a5e3090a1c90f1 bash deploy/production/cloudflare-purge.sh
 ```
+
+Or roll back from GitHub without SSH: Actions → Deploy ShareAnything → Run workflow → branch `production`, operation
+`rollback-production` (`gh workflow run deploy.yml --ref production -f operation=rollback-production`). It runs the same
+rollback, then purges the Cloudflare cache. **Once edge caching is on, a rollback over SSH must be followed by a cache
+purge** (`deploy/cloudflare/cache-rules.md` → "Rollback must purge the cache").
 
 ### IndexNow (Bing and other engines)
 
@@ -111,4 +134,11 @@ Repo secrets (both environments use them):
 
 Prepared but off. See [cloudflare/cache-rules.md](cloudflare/cache-rules.md): it needs a purge-only API token saved
 as the `CLOUDFLARE_PURGE_TOKEN` GitHub secret first; `production/cloudflare-purge.sh` then clears the public pages
-after every production deploy. Notes, `/new`, `/f/*` and the API are never cached.
+after every production deploy and every CI rollback. Set the repository variable `CLOUDFLARE_CACHE_ENABLED=true`
+when the rule goes on: from then on a missing or rejected token fails the run instead of skipping. Notes, `/new`,
+`/f/*` and the API are never cached.
+
+The purge also runs when the deploy or rollback step itself failed (`blue-green.sh` can fail after switching slots).
+A failed purge turns the run red with a `Cloudflare cache purge failed` error but never undoes the switch; the
+"Explain what happened" step says which build is live. Until a purge succeeds, Cloudflare may keep serving the other
+build's public pages (they're cached for up to a year); see cache-rules.md → "When a purge fails".

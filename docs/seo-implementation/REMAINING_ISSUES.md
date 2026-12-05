@@ -2,7 +2,7 @@
 
 | Issue | Status | Owner action? | Notes |
 |---|---|---|---|
-| Edge cache for public pages | Prepared, off | **Yes**: create a purge-only Cloudflare token, save it as GitHub secret `CLOUDFLARE_PURGE_TOKEN`, then create the rule | `deploy/cloudflare/cache-rules.md`. Without a purge, cached HTML from an old build would reference deleted JS |
+| Edge cache for public pages | Prepared, off | **Yes**: create a purge-only Cloudflare token, save it as GitHub secret `CLOUDFLARE_PURGE_TOKEN`, set repository variable `CLOUDFLARE_CACHE_ENABLED=true`, then create the rule; roll back with the `rollback-production` operation (it purges) | `deploy/cloudflare/cache-rules.md`. Without a purge, cached HTML from an old build would reference deleted JS |
 | In-app buttons with white text on coral (3.07:1 / 2.82:1) | Not changed | Decision | Outside the public pages; changing them alters the app's look. Fix is one class (`text-on-accent`) per button |
 | Device-specific phone↔PC steps | Written, **not tested on physical devices** | Optional check | Tested in desktop Chrome and phone-size emulation only. The steps are the same web page on each device, but no real iPhone, Android phone or Mac was used |
 | Screenshot share links show `http://` | Accepted | No | Local capture over HTTP; production serves HTTPS. Re-capture against staging with HTTPS if it matters |

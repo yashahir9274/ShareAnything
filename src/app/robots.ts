@@ -42,6 +42,8 @@ const ASSETS = [
   "/manifest.webmanifest",
   "/llms.txt",
   "/sitemap.xml",
+  // IndexNow key file (deploy/production/indexnow.sh): search engines fetch it to confirm our submissions.
+  "/e8ca7222a4b9c00c003f189942132a0f.txt",
 ];
 
 export default function robots(): MetadataRoute.Robots {

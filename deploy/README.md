@@ -45,6 +45,10 @@ bash deploy/production/blue-green.sh status     # which slot is live, which imag
 bash deploy/production/blue-green.sh rollback   # switch back to the previous slot (no rebuild)
 ```
 
+### IndexNow (Bing and other engines)
+
+After a production deploy that changed a public page, CI runs `deploy/production/indexnow.sh`, which tells IndexNow engines (Bing, Yandex, Seznam, Naver…) to recrawl the pages in the sitemap. The key is `public/e8ca7222a4b9c00c003f189942132a0f.txt`: it's public by design, and engines fetch it to confirm the submission is ours. Keep that file, and its line in `src/app/robots.ts`. To submit by hand from any machine: `bash deploy/production/indexnow.sh` (all pages) or `bash deploy/production/indexnow.sh https://shareanything.top/faq`. Google doesn't use IndexNow; it reads the sitemap.
+
 ## CloudPanel: one site per branch (one-time)
 
 Each branch deploys into its own CloudPanel site folder, so you can open the code that's live on staging or production in **CloudPanel → Sites → File Manager**. Deploys replace those files, so look there but make changes in git.

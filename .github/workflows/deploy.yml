@@ -165,6 +165,14 @@ jobs:
           ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
             "cd '${PATH_ON_SERVER}' && bash deploy/production/blue-green.sh '${GITHUB_SHA::12}'"
 
+      # Clear the public pages from Cloudflare's edge cache, so nobody gets HTML from the previous build.
+      # Skips itself until the CLOUDFLARE_PURGE_TOKEN secret exists (deploy/cloudflare/cache-rules.md).
+      - name: Purge public pages from Cloudflare cache
+        env:
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ff0d901a6e940251b0a5e3090a1c90f1
+        run: bash deploy/production/cloudflare-purge.sh
+
       # Ask IndexNow engines (Bing and others) to recrawl, but only when the public pages changed,
       # so unchanged pages aren't resubmitted on every deploy. A failure here never fails the deploy.
       - name: Notify IndexNow
@@ -173,7 +181,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          PAGES='^(src/app/(page\.tsx|layout\.tsx|globals\.css|faq|how-it-works|online-notepad|share-text-between-phone-and-pc|send-files-without-signup|notepad-pw-alternative|privacy|terms)|src/components/site/|src/lib/(site|faq)\.ts)'
+          PAGES='^(src/app/(page\.tsx|layout\.tsx|globals\.css|faq|how-it-works|online-notepad|share-text-between-phone-and-pc|send-files-without-signup|notepad-pw-alternative|online-clipboard|password-protected-notepad|pastebin-alternative|share-documents-online|wetransfer-alternative|privacy|terms|llms\.txt)|src/components/site/|src/assets/screenshots/|src/lib/(site|faq)\.ts)'
           if [ -n "${BEFORE:-}" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE" 2>/dev/null; then
             if ! git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE "$PAGES"; then
               echo "Public pages unchanged; nothing to submit."

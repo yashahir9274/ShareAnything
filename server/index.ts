@@ -9,6 +9,7 @@ import { handleManifestRequest } from "./manifest-http";
 import { handlePushRequest } from "./push-http";
 import { handleFileRequest } from "./file-http";
 import { handleNewNoteRequest } from "./new-note-http";
+import { redirectPublicPageCase, routeFilePage } from "./public-paths";
 import { flushAllNotes } from "./note-store";
 import { flushSeen } from "./seen-store";
 import { loadBlockedWords } from "./blocked-words";
@@ -67,6 +68,9 @@ app
       if (handleFileRequest(req, res)) return;
       // "/" and "New note": unique ids are handed out here, never in the browser.
       if (handleNewNoteRequest(req, res)) return;
+      // /FAQ → /faq, and a real 404 for share links to files that no longer exist.
+      if (redirectPublicPageCase(req, res)) return;
+      if (routeFilePage(req, () => void handle(req, res))) return;
       void handle(req, res);
     });
     httpServer.listen(port, host, () => {

@@ -1,0 +1,19 @@
+sitemap urls: 14
+200 /                                    t= 60 d=146 h1=1 canon=https://shareanything.top robots=index, follow og='ShareAnything: free online notepad you can share, no sign-up' ld=['Organization', 'WebSite', 'WebApplication'] shots=0 lazy_alt_ok=True
+200 /how-it-works                        t= 56 d=137 h1=1 canon=https://shareanything.top/how-it-works robots=index, follow og='How it works: share a note in one minute | ShareAnything' ld=['BreadcrumbList', 'HowTo'] shots=1 lazy_alt_ok=True
+200 /online-notepad                      t= 66 d=154 h1=1 canon=https://shareanything.top/online-notepad robots=index, follow og='Shared online notepad: write together in real time | ShareAnything' ld=['BreadcrumbList'] shots=2 lazy_alt_ok=True
+200 /online-clipboard                    t= 53 d=163 h1=1 canon=https://shareanything.top/online-clipboard robots=index, follow og='Online clipboard between your devices | ShareAnything' ld=['BreadcrumbList'] shots=1 lazy_alt_ok=True
+200 /share-text-between-phone-and-pc     t= 67 d=158 h1=1 canon=https://shareanything.top/share-text-between-phone-and-pc robots=index, follow og='Share text between your phone and PC, no app needed | ShareAnything' ld=['BreadcrumbList', 'HowTo'] shots=1 lazy_alt_ok=True
+200 /send-files-without-signup           t= 59 d=162 h1=1 canon=https://shareanything.top/send-files-without-signup robots=index, follow og='Send files without signing up, up to 100 MB | ShareAnything' ld=['BreadcrumbList'] shots=2 lazy_alt_ok=True
+200 /share-documents-online              t= 64 d=150 h1=1 canon=https://shareanything.top/share-documents-online robots=index, follow og='Share documents online with one link, no account | ShareAnything' ld=['BreadcrumbList'] shots=2 lazy_alt_ok=True
+200 /password-protected-notepad          t= 60 d=156 h1=1 canon=https://shareanything.top/password-protected-notepad robots=index, follow og='Password-protected notepad, free, no account | ShareAnything' ld=['BreadcrumbList'] shots=2 lazy_alt_ok=True
+200 /pastebin-alternative                t= 64 d=143 h1=1 canon=https://shareanything.top/pastebin-alternative robots=index, follow og='A Pastebin alternative for sharing code snippets | ShareAnything' ld=['BreadcrumbList'] shots=1 lazy_alt_ok=True
+200 /notepad-pw-alternative              t= 58 d=139 h1=1 canon=https://shareanything.top/notepad-pw-alternative robots=index, follow og='A notepad.pw alternative with live editing | ShareAnything' ld=['BreadcrumbList'] shots=1 lazy_alt_ok=True
+200 /wetransfer-alternative              t= 66 d=155 h1=1 canon=https://shareanything.top/wetransfer-alternative robots=index, follow og='A WeTransfer alternative for small files and notes | ShareAnything' ld=['BreadcrumbList'] shots=1 lazy_alt_ok=True
+200 /faq                                 t= 62 d=125 h1=1 canon=https://shareanything.top/faq robots=index, follow og='Questions and answers about the shared notepad | ShareAnything' ld=['BreadcrumbList', 'FAQPage'] shots=0 lazy_alt_ok=True
+200 /privacy                             t= 23 d=114 h1=1 canon=https://shareanything.top/privacy robots=index, follow og='Privacy | ShareAnything' ld=['BreadcrumbList'] shots=0 lazy_alt_ok=True
+200 /terms                               t= 28 d=105 h1=1 canon=https://shareanything.top/terms robots=index, follow og='Terms of use | ShareAnything' ld=['BreadcrumbList'] shots=0 lazy_alt_ok=True
+internal link targets checked: 14
+PROBLEMS:
+ - /: canonical https://shareanything.top
+ - /terms: description length 105

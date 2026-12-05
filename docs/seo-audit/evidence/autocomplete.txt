@@ -1,0 +1,72 @@
+## free online notepad
+  google: ['free online notepad', 'free online notepad with pen', 'free online notepad share', 'free online notepad no sign up', 'free online notepad to pdf converter', 'free online notepad editor', 'free online notepad app', 'free online notepad no login required', 'free online notepad with password', 'free online notepad with fonts']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## online notepad
+  google: ['online notepad', 'online notepad free', 'online notepad share', 'online notepad editor', 'online notepad with pen', 'online notepad compiler', 'online notepad for html', 'online notepad for writing', 'online notepad to pdf', 'online notepad draw']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## collaborative notepad
+  google: ['collaborative notepad', 'collaborative notepad online', 'collaborative notepad app', 'collaborative notepad online free', 'live collaborative notepad', 'can you make notes collaborative', 'what is collaborative writing', 'collaborative documentation examples']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## shared notepad
+  google: ['shared notepad', 'shared notepad online', 'shared notepad app', 'shared notepad online free', 'shared notepad for interview', 'shared notepad iphone', 'shared notepad website', 'shared notepad free', 'shared notepad online for interview', 'shared notepad google']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## online file sharing
+  google: ['online file sharing', 'online file sharing without login', 'online file sharing free', 'online file sharing website', 'online file sharing platform', 'online file sharing with link', 'online file sharing tool', 'online file sharing with code', 'online file sharing from phone to pc', 'online file sharing free without login']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## send files without
+  google: ['send files without login', 'send files without losing quality', 'send files without email', 'send files without account', 'send files without compression', 'send files without limit', 'send files without registration', 'send files without internet', 'send files without logging in', 'send files without bluetooth']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## document sharing
+  google: ['document sharing website', 'document sharing', 'document sharing app', 'document sharing platforms', 'document sharing link', 'document sharing online', 'document sharing platforms free', 'document sharing software', 'document sharing tools', 'document sharing free']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## share documents online
+  google: ['share documents online', 'share documents online free', 'share documents online without login', 'share documents online free without login', 'share documents online via link', 'share documents online google', 'share documents online link', 'share documents online anonymously', 'share docs online', 'share files online']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## code sharing
+  google: ['code sharing', 'code sharing in airlines', 'code sharing platform', 'code sharing online', 'code sharing flight', 'code sharing website', 'code sharing airlines example', 'code sharing in aviation', 'code sharing website free', 'code sharing meaning']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## share code online
+  google: ['share code online', 'share code online free', 'share code online without login', 'share code online uk', 'share code online with link', 'share code online check', 'share code online right to work', 'share code online immigration status', 'share code online login', 'share code online - gov.uk']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## private notes online
+  google: ['private notes online', 'private notes online free', 'private online notes crossword clue', 'private online notes abbr crossword clue', 'private online notes abbr', 'private online notes three letters', 'private online notes app', 'private online notes abbreviation three letters', 'personal notes online', 'share private notes online']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## password protected notepad
+  google: ['password protected notepad', 'password protected notepad app', 'password protected notepad file', 'password protected notepad online', 'password protect notepad windows 11', 'password protect notepad document', 'password protect notepad doc', 'password on notepad', 'password on notepad file', 'password protected notebook']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## file sharing with chat
+  google: ['file sharing in chat with external users', 'sharing files with chatgpt', 'file sharing chat', 'teams+file sharing in chats with external users', 'how can i share a file with someone']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## share text between devices
+  google: ['share text between devices online', 'share text between devices', 'share text across devices', 'share text messages between devices', 'share text between samsung devices', 'share text between two devices', 'share text between android devices', 'share text between apple devices', 'stop sharing texts between devices', 'stop sharing texts across devices']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## share text between phone and pc
+  google: ['share text between phone and pc', 'send text between phone and pc', 'share text between android and pc', 'share text between iphone and pc', 'share text between pc', 'sharing text between devices', 'share between pc and mobile']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## send text from phone to pc
+  google: ['send text from phone to pc', 'send text from phone to pc online', 'send text from mobile to pc', 'send message from phone to pc', 'how to send text from phone to pc without internet', 'send copied text from phone to pc', 'how to quickly send text from phone to pc', 'how to share text from phone to pc', 'how to copy text from phone to pc', 'how to transfer text from phone to pc']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## notepad.pw alternative
+  google: []
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## dontpad alternative
+  google: ['dont pad alternative']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## pastebin alternative
+  google: ['pastebin alternative', 'pastebin alternative no login', 'pastebin alternative no limit', 'pastebin alternative for text', 'pastebin alternative reddit', 'pastebin alternative free', 'pastebin alternative no ads', 'pastebin alternative online', 'pastebin alternative github']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## wetransfer alternative
+  google: ['wetransfer alternative', 'wetransfer alternative free', 'wetransfer alternative for large files', 'wetransfer alternative 10gb free', 'wetransfer alternative for large files free', 'wetransfer alternative without email', 'wetransfer alternative swiss', 'wetransfer alternative open source', 'wetransfer alternative europe', 'similar to wetransfer']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## privatebin alternative
+  google: ['privatebin alternative']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## online clipboard
+  google: ['online clipboard', 'online clipboard share', 'online clipboard file', 'online clipboard vercel', 'online clipboard text', 'online clipboard image', 'online clipboard file transfer', 'online clipboard file share', 'online clipboard.io', 'online clipboard tool']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## share text online
+  google: ['share text online', 'share text online with code', 'share text online free', 'share text online with link', 'share text online live', 'share text online without login', 'share text online on same network', 'share text online with qr code', 'share text online no login', 'share text online io']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']
+## share anything
+  google: ['share anything', 'share anything online', 'share anything anywhere', 'share anything to prepare for our meeting', 'share anything telegram group', 'share anything telegram', 'share anything meaning', 'share code anything else', 'never share anything to anyone quotes', 'never share anything with anyone']
+  bing:   ['ERR Expecting value: line 1 column 1 (char 0)']

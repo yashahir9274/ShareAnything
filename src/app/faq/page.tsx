@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FaqList, faqJsonLd } from "@/components/site/faq-list";
 import { JsonLd } from "@/components/site/json-ld";
 import { SitePage, StartNoteLink } from "@/components/site/site-chrome";
@@ -23,6 +24,23 @@ export default function FaqPage() {
         <div className="mt-10">
           <FaqList items={FAQS} headingLevel={2} />
         </div>
+        <section aria-labelledby="guides-title" className="site-prose mt-12">
+          <h2 id="guides-title">Guides</h2>
+          <ul>
+            <li>
+              <Link href="/how-it-works">How it works</Link>, step by step
+            </li>
+            <li>
+              <Link href="/password-protected-notepad">Password-protected notes</Link> and re-locking
+            </li>
+            <li>
+              <Link href="/send-files-without-signup">Sending files</Link> up to 100 MB without an account
+            </li>
+            <li>
+              <Link href="/share-text-between-phone-and-pc">Moving text between a phone and a PC</Link>
+            </li>
+          </ul>
+        </section>
         <div className="mt-12">
           <StartNoteLink className="h-12 px-6" />
         </div>

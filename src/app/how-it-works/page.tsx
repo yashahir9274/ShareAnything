@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/site/json-ld";
+import { Screenshot } from "@/components/site/screenshot";
 import { Article, SitePage } from "@/components/site/site-chrome";
 import { absoluteUrl, pageMetadata } from "@/lib/site";
 
@@ -70,6 +71,8 @@ export default function HowItWorksPage() {
           ))}
         </ol>
 
+        <Screenshot name="editor" caption="A note in use: its address and Live status at the top, the text below." />
+
         <h2>What happens to the note</h2>
         <p>
           Notes are kept on the ShareAnything server, so they’re there when you come back, on any device. Nobody needs an
@@ -83,6 +86,22 @@ export default function HowItWorksPage() {
           recent notes, and can tell you when someone sends a message or a file. See{" "}
           <Link href="/share-text-between-phone-and-pc">sharing text between a phone and a PC</Link>.
         </p>
+
+        <h2>Guides for common jobs</h2>
+        <ul>
+          <li>
+            <Link href="/password-protected-notepad">Lock a note with a password</Link> and choose when it locks again
+          </li>
+          <li>
+            <Link href="/pastebin-alternative">Share a code snippet</Link> with syntax highlighting
+          </li>
+          <li>
+            <Link href="/share-documents-online">Share documents</Link>: a live note plus PDFs and Office files
+          </li>
+          <li>
+            <Link href="/online-clipboard">Use a note as an online clipboard</Link> between devices
+          </li>
+        </ul>
 
         <h2>Limits</h2>
         <ul>

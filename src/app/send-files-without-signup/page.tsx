@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageQuestions } from "@/components/site/page-questions";
+import { Screenshot } from "@/components/site/screenshot";
 import { Article, SitePage } from "@/components/site/site-chrome";
 import { pageMetadata } from "@/lib/site";
 
@@ -30,6 +32,8 @@ export default function SendFilesPage() {
           </li>
         </ol>
 
+        <Screenshot name="files" eager caption="A note’s Files tab: drop files in, or create a code snippet." />
+
         <h2>Limits</h2>
         <ul>
           <li>Up to 100 MB per file</li>
@@ -42,6 +46,10 @@ export default function SendFilesPage() {
           Images, videos, audio, PDFs and code open right in the browser, with syntax highlighting for code. Other files
           download. You can search, filter, rename and delete files, and drop images and videos into the note’s text.
         </p>
+        <Screenshot
+          name="fileShare"
+          caption="Each file’s share page has a link, a QR code to scan with a phone, and a download button."
+        />
 
         <h2>Who can open a file</h2>
         <p>
@@ -54,9 +62,30 @@ export default function SendFilesPage() {
           run scripts on the site.
         </p>
 
+        <PageQuestions
+          items={[
+            {
+              question: "Does the person I send a file to need an account?",
+              answer: "No. They open the link or scan the QR code, then preview or download the file.",
+            },
+            {
+              question: "How long do files stay available?",
+              answer: "Until someone deletes them from the note. Files don’t expire on their own.",
+            },
+            {
+              question: "What if my file is bigger than 100 MB?",
+              answer: (
+                <>
+                  ShareAnything can’t take it. Use a service made for large transfers; see{" "}
+                  <Link href="/wetransfer-alternative">when a large-file service is the better choice</Link>.
+                </>
+              ),
+            },
+          ]}
+        />
         <p>
-          Need to move something between your own devices? See{" "}
-          <Link href="/share-text-between-phone-and-pc">sharing between a phone and a PC</Link>.
+          Sharing PDFs and Office files? See <Link href="/share-documents-online">sharing documents online</Link>. Moving
+          something between your own devices? See <Link href="/share-text-between-phone-and-pc">sharing between a phone and a PC</Link>.
         </p>
       </Article>
     </SitePage>

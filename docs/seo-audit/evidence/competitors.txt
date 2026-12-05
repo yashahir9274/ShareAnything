@@ -1,0 +1,72 @@
+https://wetransfer.com/ [200]
+  title: WeTransfer | Send Large Files Fast
+  desc: The simple, quick and secure way to send your files around the world without an account. Share your files, photos, and videos today for free.
+  h1: Uh-oh...
+https://pastebin.com/ [200]
+  title: Pastebin.com - #1 paste tool since 2002!
+  desc: Pastebin.com is the number one paste tool since 2002. Pastebin is a website where you can store text online for a set period of time.
+  h1: -
+https://privatebin.info/ [200]
+  title: PrivateBin
+  desc: General information on the PrivateBin project.
+  h1: 
+https://workspace.google.com/products/docs/ [200]
+  title: Google Docs: Online Document & PDF Editor | Google Workspace
+  desc: Create online documents and edit PDFs with Google Docs. Collaborate in real-time from any device and use AI to generate drafts, templates, and more.
+  h1: Online, collaborative documents
+https://notepad.pw/ [403]
+  title: Just a moment...
+  desc: -
+  h1: -
+https://dontpad.com/ [200]
+  title: Dontpad.com
+  desc: -
+  h1: DONTPAD
+https://justpaste.it/ [200]
+  title: JustPaste.it - paste text and share with your friends
+  desc: The quickest way to share text and images with other people
+  h1: -
+https://rentry.co/ [000]
+  title: -
+  desc: -
+  h1: -
+https://www.protectedtext.com/ [200]
+  title: Online Notepad - free, no ads, no login
+  desc: Free secure online notepad on the web. This notepad with password makes it easy to store notes online without having to login. ProtectedText is a free, simple a
+  h1: -
+https://send-anywhere.com/ [200]
+  title: Send Anywhere
+  desc: The easiest way to share files across all of your devices. Send files of any size and type, as many times as you want, all for free!
+  h1: -
+https://pairdrop.net/ [200]
+  title: PairDrop | Transfer Files Cross-Platform. No Setup, No Signup.
+  desc: Instantly share images, videos, PDFs, and links with people nearby. Peer2Peer and Open Source. No Setup, No Signup.
+  h1: 000 000
+https://snapdrop.net/ [200]
+  title: Snapdrop — Send Files Like AirDrop to Any Device, No App
+  desc: A free AirDrop alternative in the browser for iPhone, Android, Windows and Mac. Send a file from one device to another straight from the browser: devices on the
+  h1: Send files to a nearby device, straight from your browser
+https://wormhole.app/ [200]
+  title: Wormhole - Simple, private file sharing
+  desc: Wormhole lets you share files with end-to-end encryption and a link that automatically expires.
+  h1: Wormhole
+https://codeshare.io/ [200]
+  title: Codeshare - Share code in real-time with developers in your browser
+  desc: Share code in real-time with developers in your browser. An online code editor for interviews, troubleshooting, teaching.
+  h1: Share Code in Real-time with Developers
+https://anotepad.com/ [200]
+  title: Online Notepad - Take Notes and Share Notes Online
+  desc: Online Notepad — a free, fast notepad to take notes online and share them. Autosaves as you type, no sign-up needed. Write in plain or rich text and download as
+  h1: Online Notepad
+https://etherpad.org/ [200]
+  title: Etherpad
+  desc: -
+  h1: Etherpad — the editor for documents that matter.
+https://www.toptal.com/developers/hastebin [200]
+  title: Hastebin
+  desc: Hastebin is a free web-based pastebin service for storing and sharing text and code snippets with anyone. Get started now.
+  h1: Hastebin
+https://controlc.com/ [200]
+  title: ControlC - One click image and text hosting
+  desc: One click image and text hosting. Share text, images, and GIFs with ControlC.
+  h1: Capture. Annotate. Share.

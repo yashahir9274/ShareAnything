@@ -18,6 +18,10 @@
   --surface: #ffffff;
   --strong: #0b1420;
   --on-strong: #ffffff;
+  /* Text on the coral accent: dark, so buttons meet WCAG AA (white on coral was 2.8:1). */
+  --on-accent: #1a0f0b;
+  /* Coral for small text on light surfaces: --accent itself is only 2.7:1 there (WCAG AA needs 4.5:1). */
+  --accent-text: #b93a16;
   --grain-overlay: rgba(255, 255, 255, 0.55);
   /* Page background: a few shades below the panels so they stand out without shadows. */
   --scene-base: #e4e9ee;
@@ -43,6 +47,9 @@ html[data-theme="dark"] {
   --surface: #1b2532;
   --strong: #e7ecf2;
   --on-strong: #0b1420;
+  --on-accent: #1a0f0b;
+  /* In the dark theme the normal coral already passes (6.6:1 on paper). */
+  --accent-text: #ff6b47;
   --grain-overlay: rgba(20, 28, 38, 0.6);
   --scene-base: #090d13;
   --scene-glow-1: rgba(255, 107, 71, 0.14);
@@ -68,6 +75,8 @@ html[data-theme="dark"] {
   --color-surface: var(--surface);
   --color-strong: var(--strong);
   --color-on-strong: var(--on-strong);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
   --font-sans: var(--font-jakarta);
   --font-display: var(--font-fraunces);
   --font-mono: var(--font-plex);
@@ -862,6 +871,49 @@ input[type="password"]::-ms-clear {
 }
 .site-prose ol.steps h2 + p {
   margin-top: 0.25rem;
+}
+
+/* Real app screenshots inside a page (src/components/site/screenshot.tsx). */
+.site-prose .site-shot {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+.site-prose .site-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.site-prose .site-shot--phone img {
+  width: min(300px, 70vw);
+  border-radius: 28px;
+}
+.site-prose .site-shot figcaption {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* Smaller headings inside a page (device sections, questions). */
+.site-prose h3 {
+  margin-top: 1.8rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.site-prose h3 + p {
+  margin-top: 0.35rem;
+}
+.site-prose .site-questions > div + div {
+  border-top: 1px solid var(--line);
+}
+.site-prose .site-questions > div > h3 {
+  margin-top: 0;
+  padding-top: 1.1rem;
 }
 
 /* Name/description pairs (comparison page). */

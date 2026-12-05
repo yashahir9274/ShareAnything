@@ -45,17 +45,36 @@ export default function PrivacyPage() {
           browser. They’re not tied to an account. Clearing your browser’s site data removes them.
         </p>
 
-        <h2>Cookies and tracking</h2>
+        <h2>Analytics</h2>
         <p>
-          ShareAnything itself doesn’t set cookies for visitors and doesn’t run analytics or advertising scripts. Cloudflare,
-          which carries the site’s traffic, may set cookies it needs for security.
+          ShareAnything uses <strong>Cloudflare Web Analytics</strong> to count visits and see how fast pages load. Cloudflare
+          adds a small script to the site’s pages for this. For each page view it reports the page’s address (without anything
+          after a “?”), the site that linked to it, your country, browser, operating system and type of device, and timing
+          measurements such as how long the page took to load.
+        </p>
+        <p>
+          Cloudflare states that Web Analytics doesn’t use cookies or local storage to collect these numbers and doesn’t
+          fingerprint visitors. We only see totals in a dashboard, never a list of individual visitors, and the analytics
+          never include what you write in a note, your files or your chat messages. Cloudflare keeps the detailed records
+          for 7 days and then keeps a reduced, aggregated copy; you can read more in{" "}
+          <a href="https://developers.cloudflare.com/web-analytics/faq/" rel="noopener">Cloudflare’s Web Analytics FAQ</a>.
+          Content blockers that block the script stop it from reporting anything.
+        </p>
+        <p>There are no advertising scripts, and nothing is sold or shared for advertising.</p>
+
+        <h2>Cookies</h2>
+        <p>
+          ShareAnything itself doesn’t set cookies for visitors. After you enter a note’s password, access is kept in that
+          browser tab’s session storage, so it’s forgotten when you close the tab or when the note locks again. Cloudflare,
+          which carries the site’s
+          traffic, may set cookies it needs for security, such as telling people and bots apart.
         </p>
 
         <h2>Outside services</h2>
         <ul>
           <li>
             <strong>Cloudflare</strong> delivers the site and protects it from attacks, so your requests pass through its
-            network.
+            network. Cloudflare also runs the Web Analytics described above.
           </li>
           <li>
             <strong>GIPHY</strong> supplies GIFs in the chat. When you search for a GIF, the search words go to GIPHY through

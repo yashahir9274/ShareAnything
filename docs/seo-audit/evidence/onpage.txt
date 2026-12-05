@@ -1,0 +1,108 @@
+### p_.html HTTP/1.1 200 OK
+ title(60): ShareAnything: free online notepad you can share, no sign-up
+ desc(146): Write a note, share the link, and edit together live. Add files up to 100 MB, chat beside the note, and lock it with a password. Free, no account.
+ canonical: https://shareanything.top | robots: index, follow
+ words: 600 | headings: ['1', '2', '2', '3', '3', '3', '2', '2', '3', '3', '3', '3', '3'] skips: []
+ h1: ['Free online notepad: A notepad that lives at a link.']
+ jsonld: ['WebSite', 'WebApplication']
+ og: {'title': 'ShareAnything: free online notepad you can share, no sign-up', 'description': 'Write a note, share the link, and edit together live. Add files up to 100 MB, chat beside the note, and lock it with a password. Free, no account.', 'url': 'https://shareanything.top', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top']
+
+### p_faq.html HTTP/1.1 200 OK
+ title(62): Questions and answers about the shared notepad | ShareAnything
+ desc(125): Do you need an account? Who can see a note? How big can files be? Plain answers about ShareAnything, the free shared notepad.
+ canonical: https://shareanything.top/faq | robots: index, follow
+ words: 648 | headings: ['1', '2', '2', '2', '2', '2', '2', '2', '2', '2', '2', '2', '2', '2'] skips: []
+ h1: ['Questions and answers']
+ jsonld: ['BreadcrumbList', 'FAQPage']
+ og: {'title': 'Questions and answers about the shared notepad', 'description': 'Do you need an account? Who can see a note? How big can files be? Plain answers about ShareAnything, the free shared notepad.', 'url': 'https://shareanything.top/faq', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/faq']
+
+### p_how-it-works.html HTTP/1.1 200 OK
+ title(56): How it works: share a note in one minute | ShareAnything
+ desc(137): Make a note at its own link, share it, write together live, add files and lock it with a password. A step-by-step guide to ShareAnything.
+ canonical: https://shareanything.top/how-it-works | robots: index, follow
+ words: 401 | headings: ['1', '2', '2', '2', '2', '2', '2', '2', '2', '2'] skips: []
+ h1: ['How it works']
+ jsonld: ['BreadcrumbList', 'HowTo']
+ og: {'title': 'How it works: share a note in one minute', 'description': 'Make a note at its own link, share it, write together live, add files and lock it with a password. A step-by-step guide to ShareAnything.', 'url': 'https://shareanything.top/how-it-works', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/how-it-works']
+
+### p_notepad-pw-alternative.html HTTP/1.1 200 OK
+ title(58): A notepad.pw alternative with live editing | ShareAnything
+ desc(139): Like notepad.pw, a free notepad at its own link with an optional password. ShareAnything adds live co-editing, chat and files up to 100 MB.
+ canonical: https://shareanything.top/notepad-pw-alternative | robots: index, follow
+ words: 308 | headings: ['1', '2', '2', '2'] skips: []
+ h1: ['A notepad.pw alternative']
+ jsonld: ['BreadcrumbList']
+ og: {'title': 'A notepad.pw alternative with live editing', 'description': 'Like notepad.pw, a free notepad at its own link with an optional password. ShareAnything adds live co-editing, chat and files up to 100 MB.', 'url': 'https://shareanything.top/notepad-pw-alternative', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/notepad-pw-alternative']
+
+### p_online-notepad.html HTTP/1.1 200 OK
+ title(66): Shared online notepad: write together in real time | ShareAnything
+ desc(154): A free collaborative notepad in your browser. Share one link and everyone edits the same note live, with chat, files and an optional password. No account.
+ canonical: https://shareanything.top/online-notepad | robots: index, follow
+ words: 298 | headings: ['1', '2', '2', '2', '2', '2'] skips: []
+ h1: ['A shared online notepad for writing together']
+ jsonld: ['BreadcrumbList']
+ og: {'title': 'Shared online notepad: write together in real time', 'description': 'A free collaborative notepad in your browser. Share one link and everyone edits the same note live, with chat, files and an optional password. No account.', 'url': 'https://shareanything.top/online-notepad', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/online-notepad']
+
+### p_privacy.html HTTP/1.1 200 OK
+ title(23): Privacy | ShareAnything
+ desc(114): What ShareAnything stores, who can see a note, which outside services are involved, and what stays on your device.
+ canonical: https://shareanything.top/privacy | robots: index, follow
+ words: 433 | headings: ['1', '2', '2', '2', '2', '2', '2', '2'] skips: []
+ h1: ['Privacy']
+ jsonld: ['BreadcrumbList']
+ og: {'title': 'Privacy', 'description': 'What ShareAnything stores, who can see a note, which outside services are involved, and what stays on your device.', 'url': 'https://shareanything.top/privacy', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/privacy']
+
+### p_send-files-without-signup.html HTTP/1.1 200 OK
+ title(59): Send files without signing up, up to 100 MB | ShareAnything
+ desc(162): Share photos, videos, PDFs and any other file with a link and a QR code. Up to 100 MB per file, free, no account. Previews for images, video, audio, PDF and code.
+ canonical: https://shareanything.top/send-files-without-signup | robots: index, follow
+ words: 315 | headings: ['1', '2', '2', '2', '2'] skips: []
+ h1: ['Send files without signing up']
+ jsonld: ['BreadcrumbList']
+ og: {'title': 'Send files without signing up, up to 100 MB', 'description': 'Share photos, videos, PDFs and any other file with a link and a QR code. Up to 100 MB per file, free, no account. Previews for images, video, audio, PDF and code.', 'url': 'https://shareanything.top/send-files-without-signup', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/send-files-without-signup']
+
+### p_share-text-between-phone-and-pc.html HTTP/1.1 200 OK
+ title(67): Share text between your phone and PC, no app needed | ShareAnything
+ desc(158): Send text, links and photos from your phone to your computer, or back, in seconds. Open the same ShareAnything note on both devices. Free, no app, no account.
+ canonical: https://shareanything.top/share-text-between-phone-and-pc | robots: index, follow
+ words: 309 | headings: ['1', '2', '2', '2', '2'] skips: []
+ h1: ['Share text between your phone and your computer']
+ jsonld: ['BreadcrumbList', 'HowTo']
+ og: {'title': 'Share text between your phone and PC, no app needed', 'description': 'Send text, links and photos from your phone to your computer, or back, in seconds. Open the same ShareAnything note on both devices. Free, no app, no account.', 'url': 'https://shareanything.top/share-text-between-phone-and-pc', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/share-text-between-phone-and-pc']
+
+### p_terms.html HTTP/1.1 200 OK
+ title(28): Terms of use | ShareAnything
+ desc(105): The rules for using ShareAnything: what you may share, what we may remove, and the limits of the service.
+ canonical: https://shareanything.top/terms | robots: index, follow
+ words: 268 | headings: ['1', '2', '2', '2', '2', '2', '2'] skips: []
+ h1: ['Terms of use']
+ jsonld: ['BreadcrumbList']
+ og: {'title': 'Terms of use', 'description': 'The rules for using ShareAnything: what you may share, what we may remove, and the limits of the service.', 'url': 'https://shareanything.top/terms', 'image': 'https://shareanything.top/opengraph-image.png', 'type': 'website'}
+ twitter:image: True | imgs: 0 noalt: 0
+ internal links(13): ['/', '/_next/static/chunks/0w4bh6hmy98yn.css', '/_next/static/chunks/3y705tc4v-41-.js', '/faq', '/how-it-works', '/manifest.webmanifest', '/new', '/notepad-pw-alternative', '/online-notepad', '/privacy', '/send-files-without-signup', '/share-text-between-phone-and-pc', '/terms']
+ external: ['https://shareanything.top/terms']
+

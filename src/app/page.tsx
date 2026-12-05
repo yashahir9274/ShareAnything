@@ -6,10 +6,12 @@ import { JsonLd } from "@/components/site/json-ld";
 import { SitePage, StartNoteLink } from "@/components/site/site-chrome";
 import { FAQS } from "@/lib/faq";
 import {
+  ORGANIZATION_ID,
   SITE_NAME,
   SITE_SUMMARY,
   SITE_URL,
   absoluteUrl,
+  organizationJsonLd,
   pageMetadata,
 } from "@/lib/site";
 
@@ -85,6 +87,16 @@ const USES = [
     name: "Plan something together",
     text: "Packing lists, meeting notes, a shared draft: everyone edits the same page.",
   },
+  {
+    href: "/password-protected-notepad",
+    name: "Keep a note behind a password",
+    text: "Only people with the password can open it, and it can lock again after a time you choose.",
+  },
+  {
+    href: "/pastebin-alternative",
+    name: "Share a code snippet",
+    text: "Paste code, pick the language, and send a highlighted page with a link and QR code.",
+  },
 ];
 
 export default function HomePage() {
@@ -95,12 +107,15 @@ export default function HomePage() {
         data={{
           "@context": "https://schema.org",
           "@graph": [
+            organizationJsonLd(),
             {
               "@type": "WebSite",
               "@id": `${absoluteUrl("/")}#website`,
               name: SITE_NAME,
               url: absoluteUrl("/"),
               description: SITE_SUMMARY,
+              inLanguage: "en",
+              publisher: { "@id": ORGANIZATION_ID },
             },
             {
               "@type": "WebApplication",
@@ -115,6 +130,8 @@ export default function HomePage() {
               offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
               featureList: FEATURES.map((feature) => feature.name),
               image: absoluteUrl("/opengraph-image.png"),
+              publisher: { "@id": ORGANIZATION_ID },
+              isPartOf: { "@id": `${absoluteUrl("/")}#website` },
             },
           ],
         }}
@@ -123,7 +140,7 @@ export default function HomePage() {
       <section className="mx-auto w-full max-w-6xl px-5 pt-14 sm:px-8 sm:pt-24">
         <h1 className="max-w-[16ch] font-display text-[clamp(2.6rem,7.5vw,5.4rem)] leading-[0.98] tracking-tight text-ink">
           {/* The eyebrow is part of the H1 so the heading says what the product is, in the words people search. */}
-          <span className="mb-4 block font-sans text-base font-semibold tracking-normal text-accent sm:text-lg">
+          <span className="mb-4 block font-sans text-base font-semibold tracking-normal text-accent-text sm:text-lg">
             Free online notepad<span className="sr-only">: </span>
           </span>
           A notepad that lives at a link.
@@ -176,7 +193,7 @@ export default function HomePage() {
             {STEPS.map((step, index) => (
               <li key={step.name}>
                 <span
-                  className="grid h-10 w-10 place-items-center rounded-full bg-accent-soft font-display text-lg text-accent"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-accent-soft font-display text-lg text-accent-text"
                   aria-hidden
                 >
                   {index + 1}

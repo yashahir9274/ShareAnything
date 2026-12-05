@@ -23,7 +23,7 @@ export const FAQS: Faq[] = [
   {
     question: "How do I share a note?",
     answer:
-      "Send its link. Every note lives at its own address, like shareanything.top/team-plans, and anyone who opens that address sees the note and can edit it. Use the share button in the note to copy the link.",
+      "Send its link. Every note lives at its own address (shareanything.top/ followed by the name you picked), and anyone who opens that address sees the note and can edit it. Use the share button in the note to copy the link.",
   },
   {
     question: "Who can see my note?",
@@ -69,5 +69,15 @@ export const FAQS: Faq[] = [
     question: "Is there a size limit for the text?",
     answer:
       "A note's text can be up to about 4 MB, which is far more than most documents. Images and videos you add are stored as files, so they don't count toward it.",
+  },
+  {
+    question: "Do notes and files expire?",
+    answer:
+      "No. Notes and files stay until someone deletes them. To have a whole note removed from the server, email contact@shareanything.top with its link.",
+  },
+  {
+    question: "Is ShareAnything end-to-end encrypted?",
+    answer:
+      "No. The connection to the site uses HTTPS, but notes are stored on the ShareAnything server without end-to-end encryption. A password controls who the server sends a note to; don't use it as a vault for secrets.",
   },
 ];

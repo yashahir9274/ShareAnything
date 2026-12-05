@@ -1,0 +1,17 @@
+http://shareanything.top/ -> 301 https://shareanything.top/ |   
+http://www.shareanything.top/faq -> 301 https://shareanything.top/faq |   
+https://www.shareanything.top/how-it-works -> 301 https://shareanything.top/how-it-works |   
+https://shareanything.top/faq/ -> 308 https://shareanything.top/faq |   
+https://shareanything.top/faq?utm_source=x -> 200  |  name="robots" content="index, follow" rel="canonical" href="https://shareanything.top/faq"
+https://shareanything.top/FAQ -> 200  |  name="robots" content="noindex" 
+https://shareanything.top/index.html -> 200  |  name="robots" content="noindex" 
+https://shareanything.top/new -> 307 https://shareanything.top/ei8b0ht9pw | x-robots-tag: noindex  
+https://shareanything.top/zz-nonexistent-xyz -> 200  |  name="robots" content="noindex, nofollow" 
+https://shareanything.top/f/does-not-exist -> 200  |  name="robots" content="noindex" 
+https://shareanything.top/start -> 200  |  name="robots" content="noindex, nofollow" 
+https://shareanything.top/robots.txt -> 200  |   
+https://shareanything.top/sitemap.xml -> 200  |   
+https://shareanything.top/llms.txt -> 200  |   
+https://shareanything.top/manifest.webmanifest -> 200  |   
+https://shareanything.top/e8ca7222a4b9c00c003f189942132a0f.txt -> 200  |   
+https://shareanything.top/.well-known/security.txt -> 404  |  name="robots" content="noindex" 

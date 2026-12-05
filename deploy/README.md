@@ -106,3 +106,9 @@ Repo secrets (both environments use them):
 | `ADMIN_PASSWORD`, `ADMIN_PATH`, `GIPHY_API_KEY` | optional production-only values |
 
 `deploy/setup-github-secrets.ps1` sets the SSH repo secrets.
+
+## Edge cache for public pages
+
+Prepared but off. See [cloudflare/cache-rules.md](cloudflare/cache-rules.md): it needs a purge-only API token saved
+as the `CLOUDFLARE_PURGE_TOKEN` GitHub secret first; `production/cloudflare-purge.sh` then clears the public pages
+after every production deploy. Notes, `/new`, `/f/*` and the API are never cached.

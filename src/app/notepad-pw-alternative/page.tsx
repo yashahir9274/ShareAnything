@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageQuestions } from "@/components/site/page-questions";
+import { Screenshot } from "@/components/site/screenshot";
 import { Article, SitePage } from "@/components/site/site-chrome";
 import { pageMetadata } from "@/lib/site";
 
@@ -55,12 +57,38 @@ export default function NotepadPwAlternativePage() {
           ))}
         </dl>
 
+        <Screenshot
+          name="collaboration"
+          caption="Live co-editing in ShareAnything: the same note in two windows, each showing the other’s changes."
+        />
+
         <h2>Which one to use</h2>
         <p>
           For a quick note that only you edit, either does the job. If several people write in the same note, talk about
           it, or swap files, ShareAnything keeps all of that in one place at one link. Features change over time, so check
           notepad.pw for what it offers today.
         </p>
+        <PageQuestions
+          items={[
+            {
+              question: "Does ShareAnything work like notepad.pw, with a note at its own address?",
+              answer: "Yes. Type a name and the note opens at shareanything.top followed by that name. Anyone with the address can open it.",
+            },
+            {
+              question: "How does the password work in ShareAnything?",
+              answer: (
+                <>
+                  The server checks it and keeps the note’s text, files and chat from anyone who hasn’t entered it. It can also
+                  lock again after a set time. See the <Link href="/password-protected-notepad">password-protected notepad</Link>.
+                </>
+              ),
+            },
+            {
+              question: "Is ShareAnything free like notepad.pw?",
+              answer: "ShareAnything is free and needs no account. Check notepad.pw for its own terms.",
+            },
+          ]}
+        />
         <p>
           ShareAnything isn’t connected to notepad.pw. Try it with a note of your own, or read{" "}
           <Link href="/how-it-works">how it works</Link>.

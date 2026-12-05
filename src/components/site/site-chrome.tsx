@@ -16,7 +16,7 @@ export function StartNoteLink({ className = "", children = "Start a note" }: { c
     <a
       href="/new"
       rel="nofollow"
-      className={`inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 font-semibold text-white transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 font-semibold text-on-accent transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}
     >
       {children}
     </a>

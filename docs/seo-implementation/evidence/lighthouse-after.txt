@@ -1,0 +1,43 @@
+Lighthouse 13.7.0, headless Chrome, 5 Dec 2026. Columns: run | perf | a11y | best-practices | seo | LCP | TBT | CLS | total bytes
+
+## Run 1 (live = production before deploy; local = this build before the eager/contrast tweaks)
+live_-desktop | 99 | 96 | 100 | 100 | 0.62s | 0ms | 0.008 | 292KiB
+live_-mobile | 93 | 96 | 100 | 100 | 1.91s | 251ms | 0.000 | 286KiB
+live_faq-desktop | 99 | 95 | 100 | 100 | 0.67s | 0ms | 0.000 | 291KiB
+live_faq-mobile | 97 | 95 | 100 | 100 | 1.40s | 133ms | 0.000 | 285KiB
+live_online-notepad-desktop | 99 | 95 | 100 | 100 | 0.66s | 0ms | 0.000 | 295KiB
+live_online-notepad-mobile | 98 | 95 | 100 | 100 | 1.62s | 112ms | 0.000 | 289KiB
+live_send-files-without-signup-desktop | 99 | 96 | 100 | 100 | 0.61s | 7ms | 0.000 | 295KiB
+live_send-files-without-signup-mobile | 95 | 96 | 100 | 100 | 2.10s | 115ms | 0.000 | 289KiB
+live_share-text-between-phone-and-pc-desktop | 99 | 96 | 100 | 100 | 0.68s | 0ms | 0.000 | 296KiB
+live_share-text-between-phone-and-pc-mobile | 97 | 96 | 100 | 100 | 1.35s | 177ms | 0.000 | 289KiB
+local2_-desktop | 100 | 100 | 100 | 100 | 0.25s | 0ms | 0.000 | 296KiB
+local2_-mobile | 94 | 100 | 100 | 100 | 0.94s | 290ms | 0.000 | 280KiB
+local_-desktop | 100 | 100 | 100 | 100 | 0.25s | 14ms | 0.000 | 296KiB
+local_-mobile | 100 | 100 | 100 | 100 | 1.01s | 90ms | 0.000 | 280KiB
+local_faq-desktop | 100 | 100 | 100 | 100 | 0.25s | 2ms | 0.000 | 295KiB
+local_faq-mobile | 99 | 100 | 100 | 100 | 0.91s | 146ms | 0.000 | 279KiB
+local_online-notepad-desktop | 100 | 100 | 100 | 100 | 0.44s | 0ms | 0.000 | 322KiB
+local_online-notepad-mobile | 99 | 100 | 100 | 100 | 0.92s | 137ms | 0.000 | 314KiB
+local_password-protected-notepad-desktop | 100 | 100 | 100 | 100 | 0.44s | 0ms | 0.000 | 316KiB
+local_password-protected-notepad-mobile | 99 | 100 | 100 | 100 | 2.06s | 55ms | 0.000 | 309KiB
+local_send-files-without-signup-desktop | 100 | 100 | 100 | 100 | 0.45s | 0ms | 0.000 | 324KiB
+local_send-files-without-signup-mobile | 99 | 100 | 100 | 100 | 2.08s | 87ms | 0.000 | 316KiB
+local_share-text-between-phone-and-pc-desktop | 100 | 100 | 100 | 100 | 0.25s | 0ms | 0.000 | 339KiB
+local_share-text-between-phone-and-pc-mobile | 100 | 100 | 100 | 100 | 0.92s | 72ms | 0.000 | 332KiB
+
+## Run 2 (local final build)
+local_-desktop | 100 | 100 | 100 | 100 | 0.25s | 0ms | 0.000 | 296KiB
+local_-mobile | 99 | 100 | 100 | 100 | 1.46s | 82ms | 0.000 | 280KiB
+local_online-clipboard-desktop | 100 | 100 | 100 | 100 | 0.25s | 1ms | 0.000 | 339KiB
+local_online-clipboard-mobile | 100 | 100 | 100 | 100 | 0.91s | 35ms | 0.000 | 331KiB
+local_password-protected-notepad-desktop | 100 | 100 | 100 | 100 | 0.31s | 0ms | 0.000 | 316KiB
+local_password-protected-notepad-mobile | 100 | 100 | 100 | 100 | 1.91s | 51ms | 0.000 | 309KiB
+local_pastebin-alternative-desktop | 100 | 100 | 100 | 100 | 0.31s | 0ms | 0.000 | 314KiB
+local_pastebin-alternative-mobile | 98 | 100 | 100 | 100 | 1.92s | 154ms | 0.000 | 306KiB
+local_send-files-without-signup-desktop | 100 | 100 | 100 | 100 | 0.31s | 0ms | 0.000 | 324KiB
+local_send-files-without-signup-mobile | 100 | 100 | 100 | 100 | 1.29s | 57ms | 0.000 | 316KiB
+local_share-documents-online-desktop | 100 | 100 | 100 | 100 | 0.36s | 0ms | 0.000 | 326KiB
+local_share-documents-online-mobile | 99 | 100 | 100 | 100 | 2.08s | 80ms | 0.000 | 319KiB
+local_wetransfer-alternative-desktop | 100 | 100 | 100 | 100 | 0.26s | 2ms | 0.000 | 313KiB
+local_wetransfer-alternative-mobile | 100 | 100 | 100 | 100 | 0.91s | 37ms | 0.000 | 305KiB

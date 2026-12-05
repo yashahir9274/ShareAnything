@@ -1,0 +1,43 @@
+faq-desktop: perf 100 seo 100 a11y 95 bp 100 | FCP 0.5 s LCP 0.5 s TBT 0 ms CLS 0 SI 0.8 s TTFB Root document took 350 ms
+   - color-contrast: Background and foreground colors do not have a sufficient contrast ratio. 
+   - unused-javascript: Reduce unused JavaScript Est savings of 23 KiB
+   - cache-insight: Use efficient cache lifetimes Est savings of 4 KiB
+   - legacy-javascript-insight: Legacy JavaScript Est savings of 24 KiB
+   - network-dependency-tree-insight: Network dependency tree 
+   - render-blocking-insight: Render-blocking requests Est savings of 60 ms
+faq-mobile: perf 97 seo 100 a11y 95 bp 100 | FCP 2.0 s LCP 2.0 s TBT 20 ms CLS 0 SI 2.9 s TTFB Root document took 340 ms
+   - first-contentful-paint: First Contentful Paint 2.0 s
+   - color-contrast: Background and foreground colors do not have a sufficient contrast ratio. 
+   - unused-javascript: Reduce unused JavaScript Est savings of 27 KiB
+   - cache-insight: Use efficient cache lifetimes Est savings of 4 KiB
+   - legacy-javascript-insight: Legacy JavaScript Est savings of 24 KiB
+   - network-dependency-tree-insight: Network dependency tree 
+   - render-blocking-insight: Render-blocking requests Est savings of 230 ms
+home-desktop: perf 99 seo 100 a11y 96 bp 100 | FCP 0.7 s LCP 0.7 s TBT 0 ms CLS 0 SI 0.9 s TTFB Root document took 360 ms
+   - color-contrast: Background and foreground colors do not have a sufficient contrast ratio. 
+   - unused-javascript: Reduce unused JavaScript Est savings of 28 KiB
+   - cache-insight: Use efficient cache lifetimes Est savings of 4 KiB
+   - legacy-javascript-insight: Legacy JavaScript Est savings of 24 KiB
+   - network-dependency-tree-insight: Network dependency tree 
+   - render-blocking-insight: Render-blocking requests 
+home-mobile: perf 98 seo 100 a11y 96 bp 100 | FCP 1.7 s LCP 1.7 s TBT 60 ms CLS 0 SI 3.3 s TTFB Root document took 510 ms
+   - color-contrast: Background and foreground colors do not have a sufficient contrast ratio. 
+   - unused-javascript: Reduce unused JavaScript Est savings of 28 KiB
+   - cache-insight: Use efficient cache lifetimes Est savings of 4 KiB
+   - legacy-javascript-insight: Legacy JavaScript Est savings of 24 KiB
+   - network-dependency-tree-insight: Network dependency tree 
+   - render-blocking-insight: Render-blocking requests Est savings of 240 ms
+share-text-between-phone-and-pc-desktop: perf 100 seo 100 a11y 96 bp 100 | FCP 0.5 s LCP 0.5 s TBT 0 ms CLS 0 SI 0.9 s TTFB Root document took 370 ms
+   - color-contrast: Background and foreground colors do not have a sufficient contrast ratio. 
+   - unused-javascript: Reduce unused JavaScript Est savings of 29 KiB
+   - cache-insight: Use efficient cache lifetimes Est savings of 4 KiB
+   - legacy-javascript-insight: Legacy JavaScript Est savings of 24 KiB
+   - network-dependency-tree-insight: Network dependency tree 
+   - render-blocking-insight: Render-blocking requests Est savings of 80 ms
+share-text-between-phone-and-pc-mobile: perf 100 seo 100 a11y 96 bp 100 | FCP 1.2 s LCP 1.2 s TBT 60 ms CLS 0 SI 2.1 s TTFB Root document took 200 ms
+   - color-contrast: Background and foreground colors do not have a sufficient contrast ratio. 
+   - unused-javascript: Reduce unused JavaScript Est savings of 29 KiB
+   - cache-insight: Use efficient cache lifetimes Est savings of 4 KiB
+   - legacy-javascript-insight: Legacy JavaScript Est savings of 24 KiB
+   - network-dependency-tree-insight: Network dependency tree 
+   - render-blocking-insight: Render-blocking requests Est savings of 140 ms

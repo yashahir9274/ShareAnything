@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   description: "The rules for using ShareAnything: what you may share, what we may remove, and the limits of the service.",
 });
 
-/* Placeholders in [brackets] must be filled in by the site owner. Have this checked before relying on it. */
+/* Have this checked before relying on it. */
 export default function TermsPage() {
   return (
     <SitePage path="/terms" title="Terms of use">
@@ -47,12 +47,12 @@ export default function TermsPage() {
 
         <h2>Reporting a problem</h2>
         <p>
-          To report content that breaks these rules, send its link to <mark>[contact email to be added by the site owner]</mark>.
+          To report content that breaks these rules, send its link to <a href="mailto:shareanything.top@gmail.com">shareanything.top@gmail.com</a>.
         </p>
 
         <h2>Governing law</h2>
         <p>
-          <mark>[Country or state whose law applies, to be added by the site owner]</mark>
+          These terms are governed by the laws of India.
         </p>
       </Article>
     </SitePage>

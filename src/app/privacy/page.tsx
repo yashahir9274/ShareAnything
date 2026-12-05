@@ -10,7 +10,6 @@ export const metadata: Metadata = pageMetadata({
 
 /*
  * Written from what the code does (server/*, src/lib/*). Update it when that changes.
- * Placeholders in [brackets] must be filled in by the site owner.
  */
 export default function PrivacyPage() {
   return (
@@ -76,7 +75,7 @@ export default function PrivacyPage() {
 
         <h2>Contact</h2>
         <p>
-          Questions or removal requests: <mark>[contact email to be added by the site owner]</mark>.
+          Questions or removal requests: <a href="mailto:shareanything.top@gmail.com">shareanything.top@gmail.com</a>.
         </p>
       </Article>
     </SitePage>

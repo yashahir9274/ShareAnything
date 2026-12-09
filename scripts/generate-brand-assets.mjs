@@ -31,7 +31,13 @@ const entries = images.map((image, i) => {
 writeFileSync(new URL("src/app/favicon.ico", root), Buffer.concat([header, ...entries, ...images]));
 
 // apple-icon: iOS adds its own rounded corners, so use a full-bleed square tile.
-const appleSvg = mark.replace('rx="16"', 'rx="0"');
+// The tile becomes a plain square (the dog-ear stays); the script stops if icon.svg's tile path changes.
+const roundedTile = "M0 14A14 14 0 0 1 14 0H46L64 18V50A14 14 0 0 1 50 64H14A14 14 0 0 1 0 50Z";
+if (!mark.includes(roundedTile)) throw new Error("icon.svg tile path changed: update roundedTile in this script.");
+// iOS paints transparent pixels black, so the corner behind the dog-ear gets a white backing.
+const appleSvg = mark
+  .replace(roundedTile, "M0 0H46L64 18V64H0Z")
+  .replace(/(<svg[^>]*>)/, '$1<rect width="64" height="64" fill="#ffffff"/>');
 writeFileSync(new URL("src/app/apple-icon.png", root), await png(appleSvg, 180));
 
 // Install icons for the web app manifest.

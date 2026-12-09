@@ -1,21 +1,14 @@
-/** The ShareAnything mark (same artwork as src/app/icon.svg). */
+/**
+ * The ShareAnything mark: a coral page with a dog-eared corner and an ink slash,
+ * because every note lives at shareanything.top/<name>.
+ * Same artwork as src/app/icon.svg (the source for every icon: run `npm run brand` after changing it).
+ */
 export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <defs>
-        {/* Every copy defines the same gradient, so a shared id is fine. */}
-        <linearGradient id="sa-logo-tile" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ff7a4d" />
-          <stop offset="1" stopColor="#f2461f" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="url(#sa-logo-tile)" />
-      <rect x="21" y="10" width="28" height="36" rx="5" fill="#ffffff" fillOpacity="0.38" transform="rotate(9 35 28)" />
-      <path d="M15 17a5 5 0 0 1 5-5h15.5L45 21.5V47a5 5 0 0 1-5 5H20a5 5 0 0 1-5-5z" fill="#ffffff" />
-      <path d="M35.5 12v6.5a3 3 0 0 0 3 3H45z" fill="#ffd3c4" />
-      <rect x="21" y="28" width="17" height="3.4" rx="1.7" fill="#0b1420" />
-      <rect x="21" y="35" width="12" height="3.4" rx="1.7" fill="#0b1420" fillOpacity="0.35" />
-      <circle cx="45" cy="46" r="7.5" fill="#0f766e" stroke="#ffffff" strokeWidth="3" />
+      <path d="M0 14A14 14 0 0 1 14 0H46L64 18V50A14 14 0 0 1 50 64H14A14 14 0 0 1 0 50Z" fill="#ff5c35" />
+      <path d="M46 0V12A6 6 0 0 0 52 18H64Z" fill="#ffc2b0" />
+      <path d="M33.5 13H45L30.5 53H19Z" fill="#0b1420" />
     </svg>
   );
 }

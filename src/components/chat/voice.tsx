@@ -214,7 +214,7 @@ export function VoicePlayer({ file, mine }: { file: NoteFile; mine: boolean }) {
         onClick={toggle}
         disabled={failed}
         aria-label={playing ? "Pause voice message" : "Play voice message"}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:brightness-105 active:scale-95 disabled:bg-ink/20"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-105 active:scale-95 disabled:bg-ink/20"
       >
         <PlayIcon playing={playing} />
       </button>

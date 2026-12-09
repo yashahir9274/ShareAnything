@@ -1,0 +1,27 @@
+const hex = (h) => h.replace("#", "").match(/../g).map((x) => parseInt(x, 16));
+const toHex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lum(hex(a)), lum(hex(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const mix = (fg, bg, a) => toHex(hex(fg).map((v, i) => v * a + hex(bg)[i] * (1 - a)));
+const bright = (c, k) => toHex(hex(c).map((v) => v * k));
+const row = (label, fg, bg, need = 4.5) => { const r = ratio(fg, bg); console.log(`${label.padEnd(64)} ${fg} on ${bg}  ${r.toFixed(2)}:1  ${r >= need ? "PASS" : "FAIL"} (AA ${need})`); };
+const L = { accent: "#ff5c35", surface: "#ffffff", paper: "#eef2f5", ink: "#0b1420", muted: "#5a6675", onAccent: "#1a0f0b", strong: "#0b1420", onStrong: "#ffffff" };
+const D = { accent: "#ff6b47", surface: "#1b2532", paper: "#0d131b", ink: "#e7ecf2", muted: "#9aa7b6", onAccent: "#1a0f0b", strong: "#e7ecf2", onStrong: "#0b1420", sidebar: "#1a2431" };
+console.log("== CORAL BUTTONS: BEFORE (text-white)");
+row("light  normal", "#ffffff", L.accent); row("light  hover (brightness 1.05)", "#ffffff", bright(L.accent, 1.05));
+row("dark   normal", "#ffffff", D.accent); row("dark   hover", "#ffffff", bright(D.accent, 1.05));
+console.log("== OPTION A: text-on-accent (existing token #1a0f0b, already on the public-page CTAs)");
+row("light  normal", L.onAccent, L.accent); row("light  hover", L.onAccent, bright(L.accent, 1.05));
+row("dark   normal", D.onAccent, D.accent); row("dark   hover", D.onAccent, bright(D.accent, 1.05));
+for (const op of [0.6, 0.5, 0.4]) { row(`light  disabled opacity ${op} (exempt: inactive control)`, mix(L.onAccent, L.surface, op), mix(L.accent, L.surface, op), 3); row(`dark   disabled opacity ${op} (exempt)`, mix(D.onAccent, D.surface, op), mix(D.accent, D.surface, op), 3); }
+row("light  button edge vs surface (non-text, 1.4.11 needs 3:1)", L.accent, L.surface, 3); row("dark   button edge vs surface", D.accent, D.surface, 3);
+console.log("== OPTION B: keep white text, darken the coral fill (changes the brand colour)");
+for (const c of ["#d9481f", "#cc3f14", "#c2410c"]) { row(`white on ${c}`, "#ffffff", c); row(`  hover`, "#ffffff", bright(c, 1.05)); }
+console.log("== SIDEBAR HINTS (11px), unselected rows: BEFORE text-ink/40");
+row("light  on surface", mix(L.ink, L.surface, 0.4), L.surface); row("dark   on sidebar row", mix(D.ink, D.sidebar, 0.4), D.sidebar);
+row("light  file-filter count text-ink/30", mix(L.ink, L.surface, 0.3), L.surface); row("dark   file-filter count text-ink/30", mix(D.ink, D.surface, 0.3), D.surface);
+console.log("== SIDEBAR HINTS: AFTER text-ink-muted (existing token)");
+row("light  on surface", L.muted, L.surface); row("light  on paper (hover:bg-paper)", L.muted, L.paper);
+row("dark   on sidebar row", D.muted, D.sidebar); row("dark   on paper (hover)", D.muted, D.paper);
+console.log("== SELECTED ROWS (unchanged, for reference): text-on-strong/60 on bg-strong");
+row("light", mix(L.onStrong, L.strong, 0.6), L.strong); row("dark", mix(D.onStrong, D.strong, 0.6), D.strong);

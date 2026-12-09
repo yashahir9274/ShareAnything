@@ -1,0 +1,34 @@
+// Lighthouse (lab) for every public page, mobile + desktop. Usage: node lhrun.mjs <base> <outDir> [runs]
+import lighthouse from "lighthouse";
+import desktopConfig from "lighthouse/core/config/desktop-config.js";
+import puppeteer from "puppeteer-core";
+import fs from "node:fs";
+const BASE = process.argv[2], OUT = process.argv[3], RUNS = Number(process.argv[4] || 1);
+const PAGES = (process.env.PAGES || "/,/how-it-works,/online-notepad,/online-clipboard,/share-text-between-phone-and-pc,/send-files-without-signup,/share-documents-online,/password-protected-notepad,/pastebin-alternative,/notepad-pw-alternative,/wetransfer-alternative,/faq,/privacy,/terms").split(",");
+fs.mkdirSync(OUT, { recursive: true });
+const port = 9300 + Math.floor(Math.random() * 500);
+const browser = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: "new", args: [`--remote-debugging-port=${port}`, "--no-first-run"] });
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const rows = [];
+for (const path of PAGES) {
+  for (const form of ["mobile", "desktop"]) {
+    const runs = [];
+    for (let i = 0; i < RUNS; i++) {
+      const r = await lighthouse(BASE + path, { port, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] }, form === "desktop" ? desktopConfig : undefined);
+      const a = r.lhr.audits, c = r.lhr.categories;
+      const items = a["network-requests"]?.details?.items || [];
+      const js = items.filter((x) => x.resourceType === "Script").reduce((s, x) => s + (x.transferSize || 0), 0);
+      runs.push({ perf: Math.round(c.performance.score * 100), a11y: Math.round(c.accessibility.score * 100), bp: Math.round(c["best-practices"].score * 100), seo: Math.round(c.seo.score * 100),
+        fcp: a["first-contentful-paint"].numericValue, lcp: a["largest-contentful-paint"].numericValue, tbt: a["total-blocking-time"].numericValue, cls: a["cumulative-layout-shift"].numericValue, si: a["speed-index"].numericValue,
+        ttfb: a["server-response-time"]?.numericValue ?? null, bytes: a["total-byte-weight"].numericValue, requests: items.length, jsBytes: js,
+        lcpEl: a["largest-contentful-paint-element"]?.details?.items?.[0]?.items?.[0]?.node?.snippet?.slice(0, 90) || "",
+        unusedJs: a["unused-javascript"]?.details?.overallSavingsBytes || 0, renderBlocking: (a["render-blocking-insight"] || a["render-blocking-resources"])?.details?.items?.length || 0 });
+      if (i === 0) fs.writeFileSync(`${OUT}/${path.replace(/\//g, "_") || "_"}-${form}.json`, r.report);
+    }
+    const m = {}; for (const k of Object.keys(runs[0])) m[k] = typeof runs[0][k] === "number" ? median(runs.map((x) => x[k])) : runs[0][k];
+    rows.push({ path, form, ...m });
+    console.log(`${path.padEnd(34)} ${form.padEnd(7)} perf=${m.perf} a11y=${m.a11y} bp=${m.bp} seo=${m.seo} FCP=${(m.fcp / 1000).toFixed(2)} LCP=${(m.lcp / 1000).toFixed(2)} TBT=${Math.round(m.tbt)} CLS=${m.cls.toFixed(3)} TTFB=${Math.round(m.ttfb)} KB=${Math.round(m.bytes / 1024)} req=${m.requests} jsKB=${Math.round(m.jsBytes / 1024)} unusedJsKB=${Math.round(m.unusedJs / 1024)} rb=${m.renderBlocking}`);
+  }
+}
+fs.writeFileSync(`${OUT}/summary.json`, JSON.stringify(rows, null, 2));
+await browser.close();

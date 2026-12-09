@@ -614,7 +614,7 @@ export function Notepad({ noteId }: NotepadProps) {
             type="button"
             onClick={() => void copyShareLink()}
             aria-label="Copy share link"
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm sm:px-4 font-semibold text-white transition hover:brightness-105"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm sm:px-4 font-semibold text-on-accent transition hover:brightness-105"
           >
             {copied ? <CheckIcon className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
             <span className="hidden min-[400px]:inline">{copied ? "Copied" : "Share"}</span>
@@ -669,7 +669,7 @@ export function Notepad({ noteId }: NotepadProps) {
                 <NavIcon view={item.id} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{item.label}</span>
-                  <span className={`hidden text-[11px] md:block ${selected ? "text-on-strong/60" : "text-ink/40"}`}>
+                  <span className={`hidden text-[11px] md:block ${selected ? "text-on-strong/60" : "text-ink-muted"}`}>
                     {item.hint}
                   </span>
                 </span>
@@ -677,7 +677,7 @@ export function Notepad({ noteId }: NotepadProps) {
                   <span
                     title={newFiles ? `${newFiles} new` : undefined}
                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                      selected ? "bg-on-strong/15 text-on-strong" : newFiles ? "bg-accent text-white" : "bg-accent-soft text-accent"
+                      selected ? "bg-on-strong/15 text-on-strong" : newFiles ? "bg-accent text-on-accent" : "bg-accent-soft text-accent"
                     }`}
                   >
                     {filesState.files.length}
@@ -686,7 +686,7 @@ export function Notepad({ noteId }: NotepadProps) {
                 {item.id === "chat" && unreadChat ? (
                   <span
                     aria-label={`${unreadChat} unread`}
-                    className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+                    className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold tabular-nums text-on-accent"
                   >
                     {unreadChat > 99 ? "99+" : unreadChat}
                   </span>

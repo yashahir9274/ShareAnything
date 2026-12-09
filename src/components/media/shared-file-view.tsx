@@ -84,7 +84,7 @@ export function SharedFileView({ fileId }: { fileId: string }) {
                   </button>
                   <a
                     href={fileRawUrl(state.file.id, true)}
-                    className="inline-flex h-10 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:brightness-105"
+                    className="inline-flex h-10 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent transition hover:brightness-105"
                   >
                     Download
                   </a>

@@ -26,7 +26,7 @@ export const CHAT_LIMITS = {
 
 /** Avatar colours people are assigned (contrast-checked against white text). */
 export const USER_COLORS = [
-  "#e8461f",
+  "#c2410c",
   "#0f766e",
   "#1d4ed8",
   "#7c3aed",

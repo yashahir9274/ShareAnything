@@ -1,0 +1,1514 @@
+{
+  "report": [
+    {
+      "path": "/",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "ShareAnything: free online notepad you can share, no sign-up",
+          "description": "Write a note, share the link, and edit together live. Add files up to 100 MB, chat beside the note, and lock it with a password. Free, no account.",
+          "canonical": "https://shareanything.top/",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "ShareAnything: free online notepad you can share, no sign-up",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Free online notepad\n:\nA notepad that lives at a link."
+          ],
+          "lang": "en",
+          "jsonld": [
+            "Organization+WebSite+WebApplication"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces",
+            "Fraunces Fallback",
+            "IBM Plex Mono"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 460
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "ShareAnything: free online notepad you can share, no sign-up",
+          "description": "Write a note, share the link, and edit together live. Add files up to 100 MB, chat beside the note, and lock it with a password. Free, no account.",
+          "canonical": "https://shareanything.top/",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "ShareAnything: free online notepad you can share, no sign-up",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Free online notepad\n:\nA notepad that lives at a link."
+          ],
+          "lang": "en",
+          "jsonld": [
+            "Organization+WebSite+WebApplication"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces",
+            "Fraunces Fallback",
+            "IBM Plex Mono"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 464
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "ShareAnything: free online notepad you can share, no sign-up",
+          "description": "Write a note, share the link, and edit together live. Add files up to 100 MB, chat beside the note, and lock it with a password. Free, no account.",
+          "canonical": "https://shareanything.top/",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "ShareAnything: free online notepad you can share, no sign-up",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Free online notepad\n:\nA notepad that lives at a link."
+          ],
+          "lang": "en",
+          "jsonld": [
+            "Organization+WebSite+WebApplication"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces",
+            "Fraunces Fallback",
+            "IBM Plex Mono"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 464
+        }
+      }
+    },
+    {
+      "path": "/how-it-works",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "How it works: share a note in one minute | ShareAnything",
+          "description": "Make a note at its own link, share it, write together live, add files and lock it with a password. A step-by-step guide to ShareAnything.",
+          "canonical": "https://shareanything.top/how-it-works",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "How it works: share a note in one minute | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "How it works"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "HowTo"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 451
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "How it works: share a note in one minute | ShareAnything",
+          "description": "Make a note at its own link, share it, write together live, add files and lock it with a password. A step-by-step guide to ShareAnything.",
+          "canonical": "https://shareanything.top/how-it-works",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "How it works: share a note in one minute | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "How it works"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "HowTo"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 455
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "How it works: share a note in one minute | ShareAnything",
+          "description": "Make a note at its own link, share it, write together live, add files and lock it with a password. A step-by-step guide to ShareAnything.",
+          "canonical": "https://shareanything.top/how-it-works",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "How it works: share a note in one minute | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "How it works"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "HowTo"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 455
+        }
+      }
+    },
+    {
+      "path": "/online-notepad",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Shared online notepad: write together in real time | ShareAnything",
+          "description": "A free collaborative notepad in your browser. Share one link and everyone edits the same note live, with chat, files and an optional password. No account.",
+          "canonical": "https://shareanything.top/online-notepad",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Shared online notepad: write together in real time | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A shared online notepad for writing together"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 456
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Shared online notepad: write together in real time | ShareAnything",
+          "description": "A free collaborative notepad in your browser. Share one link and everyone edits the same note live, with chat, files and an optional password. No account.",
+          "canonical": "https://shareanything.top/online-notepad",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Shared online notepad: write together in real time | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A shared online notepad for writing together"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 460
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Shared online notepad: write together in real time | ShareAnything",
+          "description": "A free collaborative notepad in your browser. Share one link and everyone edits the same note live, with chat, files and an optional password. No account.",
+          "canonical": "https://shareanything.top/online-notepad",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Shared online notepad: write together in real time | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A shared online notepad for writing together"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 460
+        }
+      }
+    },
+    {
+      "path": "/online-clipboard",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Online clipboard between your devices | ShareAnything",
+          "description": "Use a ShareAnything note as an online clipboard. Paste text or a link on one device and it shows up on every other device that has the note open. Free, no sign-up.",
+          "canonical": "https://shareanything.top/online-clipboard",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Online clipboard between your devices | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "An online clipboard that’s just a note"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 442
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Online clipboard between your devices | ShareAnything",
+          "description": "Use a ShareAnything note as an online clipboard. Paste text or a link on one device and it shows up on every other device that has the note open. Free, no sign-up.",
+          "canonical": "https://shareanything.top/online-clipboard",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Online clipboard between your devices | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "An online clipboard that’s just a note"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 446
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Online clipboard between your devices | ShareAnything",
+          "description": "Use a ShareAnything note as an online clipboard. Paste text or a link on one device and it shows up on every other device that has the note open. Free, no sign-up.",
+          "canonical": "https://shareanything.top/online-clipboard",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Online clipboard between your devices | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "An online clipboard that’s just a note"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 446
+        }
+      }
+    },
+    {
+      "path": "/share-text-between-phone-and-pc",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Share text between your phone and PC, no app needed | ShareAnything",
+          "description": "Send text, links and photos from your phone to your computer, or back, in seconds. Open the same ShareAnything note on both devices. Free, no app, no account.",
+          "canonical": "https://shareanything.top/share-text-between-phone-and-pc",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Share text between your phone and PC, no app needed | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Share text between your phone and your computer"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "HowTo"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 600
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Share text between your phone and PC, no app needed | ShareAnything",
+          "description": "Send text, links and photos from your phone to your computer, or back, in seconds. Open the same ShareAnything note on both devices. Free, no app, no account.",
+          "canonical": "https://shareanything.top/share-text-between-phone-and-pc",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Share text between your phone and PC, no app needed | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Share text between your phone and your computer"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "HowTo"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 604
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Share text between your phone and PC, no app needed | ShareAnything",
+          "description": "Send text, links and photos from your phone to your computer, or back, in seconds. Open the same ShareAnything note on both devices. Free, no app, no account.",
+          "canonical": "https://shareanything.top/share-text-between-phone-and-pc",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Share text between your phone and PC, no app needed | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Share text between your phone and your computer"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "HowTo"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 604
+        }
+      }
+    },
+    {
+      "path": "/send-files-without-signup",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Send files without signing up, up to 100 MB | ShareAnything",
+          "description": "Share photos, videos, PDFs and any other file with a link and a QR code. Up to 100 MB per file, free, no account. Previews for images, video, audio, PDF and code.",
+          "canonical": "https://shareanything.top/send-files-without-signup",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Send files without signing up, up to 100 MB | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Send files without signing up"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 427
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Send files without signing up, up to 100 MB | ShareAnything",
+          "description": "Share photos, videos, PDFs and any other file with a link and a QR code. Up to 100 MB per file, free, no account. Previews for images, video, audio, PDF and code.",
+          "canonical": "https://shareanything.top/send-files-without-signup",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Send files without signing up, up to 100 MB | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Send files without signing up"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 431
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Send files without signing up, up to 100 MB | ShareAnything",
+          "description": "Share photos, videos, PDFs and any other file with a link and a QR code. Up to 100 MB per file, free, no account. Previews for images, video, audio, PDF and code.",
+          "canonical": "https://shareanything.top/send-files-without-signup",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Send files without signing up, up to 100 MB | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Send files without signing up"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 431
+        }
+      }
+    },
+    {
+      "path": "/share-documents-online",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Share documents online with one link, no account | ShareAnything",
+          "description": "Write a document together in a live note and attach PDFs, Word, Excel or PowerPoint files up to 100 MB each. One link shares it all. Free, no sign-up.",
+          "canonical": "https://shareanything.top/share-documents-online",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Share documents online with one link, no account | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Share documents online from one link"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 416
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Share documents online with one link, no account | ShareAnything",
+          "description": "Write a document together in a live note and attach PDFs, Word, Excel or PowerPoint files up to 100 MB each. One link shares it all. Free, no sign-up.",
+          "canonical": "https://shareanything.top/share-documents-online",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Share documents online with one link, no account | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Share documents online from one link"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 420
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Share documents online with one link, no account | ShareAnything",
+          "description": "Write a document together in a live note and attach PDFs, Word, Excel or PowerPoint files up to 100 MB each. One link shares it all. Free, no sign-up.",
+          "canonical": "https://shareanything.top/share-documents-online",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Share documents online with one link, no account | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Share documents online from one link"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 420
+        }
+      }
+    },
+    {
+      "path": "/password-protected-notepad",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Password-protected notepad, free, no account | ShareAnything",
+          "description": "Lock a shared note with a password the server checks. Text, files and chat stay hidden until it’s entered, and it can lock again after 5 minutes to 30 days.",
+          "canonical": "https://shareanything.top/password-protected-notepad",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Password-protected notepad, free, no account | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A password-protected notepad you can share"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 515
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Password-protected notepad, free, no account | ShareAnything",
+          "description": "Lock a shared note with a password the server checks. Text, files and chat stay hidden until it’s entered, and it can lock again after 5 minutes to 30 days.",
+          "canonical": "https://shareanything.top/password-protected-notepad",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Password-protected notepad, free, no account | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A password-protected notepad you can share"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 519
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Password-protected notepad, free, no account | ShareAnything",
+          "description": "Lock a shared note with a password the server checks. Text, files and chat stay hidden until it’s entered, and it can lock again after 5 minutes to 30 days.",
+          "canonical": "https://shareanything.top/password-protected-notepad",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Password-protected notepad, free, no account | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A password-protected notepad you can share"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 519
+        }
+      }
+    },
+    {
+      "path": "/pastebin-alternative",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "A Pastebin alternative for sharing code snippets | ShareAnything",
+          "description": "Paste a code snippet and get a link and a QR code, with syntax highlighting and no account. Free. ShareAnything shares code; it doesn’t run it.",
+          "canonical": "https://shareanything.top/pastebin-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A Pastebin alternative for sharing code snippets | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A Pastebin alternative for code snippets"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 394
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "A Pastebin alternative for sharing code snippets | ShareAnything",
+          "description": "Paste a code snippet and get a link and a QR code, with syntax highlighting and no account. Free. ShareAnything shares code; it doesn’t run it.",
+          "canonical": "https://shareanything.top/pastebin-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A Pastebin alternative for sharing code snippets | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A Pastebin alternative for code snippets"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 398
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "A Pastebin alternative for sharing code snippets | ShareAnything",
+          "description": "Paste a code snippet and get a link and a QR code, with syntax highlighting and no account. Free. ShareAnything shares code; it doesn’t run it.",
+          "canonical": "https://shareanything.top/pastebin-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A Pastebin alternative for sharing code snippets | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A Pastebin alternative for code snippets"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 398
+        }
+      }
+    },
+    {
+      "path": "/notepad-pw-alternative",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "A notepad.pw alternative with live editing | ShareAnything",
+          "description": "Like notepad.pw, a free notepad at its own link with an optional password. ShareAnything adds live co-editing, chat and files up to 100 MB.",
+          "canonical": "https://shareanything.top/notepad-pw-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A notepad.pw alternative with live editing | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A notepad.pw alternative"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 405
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "A notepad.pw alternative with live editing | ShareAnything",
+          "description": "Like notepad.pw, a free notepad at its own link with an optional password. ShareAnything adds live co-editing, chat and files up to 100 MB.",
+          "canonical": "https://shareanything.top/notepad-pw-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A notepad.pw alternative with live editing | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A notepad.pw alternative"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 409
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "A notepad.pw alternative with live editing | ShareAnything",
+          "description": "Like notepad.pw, a free notepad at its own link with an optional password. ShareAnything adds live co-editing, chat and files up to 100 MB.",
+          "canonical": "https://shareanything.top/notepad-pw-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A notepad.pw alternative with live editing | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A notepad.pw alternative"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 409
+        }
+      }
+    },
+    {
+      "path": "/wetransfer-alternative",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "A WeTransfer alternative for small files and notes | ShareAnything",
+          "description": "Send files up to 100 MB with a link and a QR code, no account, with a note and chat beside them. For bigger transfers, a service like WeTransfer is better.",
+          "canonical": "https://shareanything.top/wetransfer-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A WeTransfer alternative for small files and notes | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A WeTransfer alternative for small files"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 408
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "A WeTransfer alternative for small files and notes | ShareAnything",
+          "description": "Send files up to 100 MB with a link and a QR code, no account, with a note and chat beside them. For bigger transfers, a service like WeTransfer is better.",
+          "canonical": "https://shareanything.top/wetransfer-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A WeTransfer alternative for small files and notes | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A WeTransfer alternative for small files"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 412
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "A WeTransfer alternative for small files and notes | ShareAnything",
+          "description": "Send files up to 100 MB with a link and a QR code, no account, with a note and chat beside them. For bigger transfers, a service like WeTransfer is better.",
+          "canonical": "https://shareanything.top/wetransfer-alternative",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "A WeTransfer alternative for small files and notes | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "A WeTransfer alternative for small files"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 412
+        }
+      }
+    },
+    {
+      "path": "/faq",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Questions and answers about the shared notepad | ShareAnything",
+          "description": "Do you need an account? Who can see a note? How big can files be? Plain answers about ShareAnything, the free shared notepad.",
+          "canonical": "https://shareanything.top/faq",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Questions and answers about the shared notepad | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Questions and answers"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "FAQPage"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 207
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Questions and answers about the shared notepad | ShareAnything",
+          "description": "Do you need an account? Who can see a note? How big can files be? Plain answers about ShareAnything, the free shared notepad.",
+          "canonical": "https://shareanything.top/faq",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Questions and answers about the shared notepad | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Questions and answers"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "FAQPage"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 211
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Questions and answers about the shared notepad | ShareAnything",
+          "description": "Do you need an account? Who can see a note? How big can files be? Plain answers about ShareAnything, the free shared notepad.",
+          "canonical": "https://shareanything.top/faq",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Questions and answers about the shared notepad | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Questions and answers"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList",
+            "FAQPage"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 211
+        }
+      }
+    },
+    {
+      "path": "/privacy",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Privacy | ShareAnything",
+          "description": "What ShareAnything stores, who can see a note, which outside services are involved, and what stays on your device.",
+          "canonical": "https://shareanything.top/privacy",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Privacy | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Privacy"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 636
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Privacy | ShareAnything",
+          "description": "What ShareAnything stores, who can see a note, which outside services are involved, and what stays on your device.",
+          "canonical": "https://shareanything.top/privacy",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Privacy | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Privacy"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 640
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Privacy | ShareAnything",
+          "description": "What ShareAnything stores, who can see a note, which outside services are involved, and what stays on your device.",
+          "canonical": "https://shareanything.top/privacy",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Privacy | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Privacy"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 640
+        }
+      }
+    },
+    {
+      "path": "/terms",
+      "sizes": {
+        "360": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Terms of use | ShareAnything",
+          "description": "The rules for using ShareAnything: what you may share, what we may remove, and the limits of the service.",
+          "canonical": "https://shareanything.top/terms",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Terms of use | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Terms of use"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 271
+        },
+        "768": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": null,
+          "title": "Terms of use | ShareAnything",
+          "description": "The rules for using ShareAnything: what you may share, what we may remove, and the limits of the service.",
+          "canonical": "https://shareanything.top/terms",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Terms of use | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Terms of use"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 275
+        },
+        "1280": {
+          "status": 200,
+          "errors": [],
+          "failed": [],
+          "axe": [],
+          "title": "Terms of use | ShareAnything",
+          "description": "The rules for using ShareAnything: what you may share, what we may remove, and the limits of the service.",
+          "canonical": "https://shareanything.top/terms",
+          "robots": "index, follow",
+          "ogImage": "https://shareanything.top/opengraph-image.png",
+          "ogTitle": "Terms of use | ShareAnything",
+          "twitter": "summary_large_image",
+          "h1": [
+            "Terms of use"
+          ],
+          "lang": "en",
+          "jsonld": [
+            "BreadcrumbList"
+          ],
+          "brokenImgs": [],
+          "imgsNoAlt": [],
+          "overflowX": false,
+          "overflowEls": [
+            "div.scene-layer"
+          ],
+          "fonts": [
+            "Plus Jakarta Sans",
+            "Plus Jakarta Sans Fallback",
+            "Fraunces"
+          ],
+          "fontsFailed": [],
+          "ctas": 2,
+          "words": 275
+        }
+      }
+    }
+  ],
+  "badLinks": [
+    "307 http://127.0.0.1:3998/new"
+  ],
+  "external": [
+    "https://developers.cloudflare.com/web-analytics/faq/",
+    "mailto:contact@shareanything.top"
+  ]
+}

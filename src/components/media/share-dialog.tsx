@@ -63,7 +63,7 @@ export function ShareDialog({ file, onClose }: { file: NoteFile; onClose: () => 
           <button
             type="button"
             onClick={() => void copy()}
-            className="shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:brightness-105"
+            className="shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent transition hover:brightness-105"
           >
             {copied ? "Copied" : "Copy link"}
           </button>

@@ -1,0 +1,57 @@
+// Integration: real upload endpoint (working-tree file-http.ts) with production settings, raw HTTP headers.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import http from "node:http";
+const REPO = "D:/New folder/ShareAnything";
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sa-origin-"));
+fs.mkdirSync(path.join(dir, ".data", "files"), { recursive: true });
+const port = 20000 + Math.floor(Math.random() * 20000);
+const child = spawn(process.execPath, [`${REPO}/node_modules/tsx/dist/cli.mjs`, path.join(import.meta.dirname, "srv.mts"), `file:///${REPO}/server/file-http.ts`, String(port)], {
+  cwd: dir, env: { ...process.env, TSX_TSCONFIG_PATH: `${REPO}/tsconfig.json`, PUBLIC_URL: "https://shareanything.top", TRUST_PROXY: "1" } });
+let out = ""; child.stdout.on("data", (d) => (out += d)); child.stderr.on("data", (d) => (out += d));
+for (let i = 0; i < 200 && !out.includes("READY"); i++) await new Promise((r) => setTimeout(r, 50));
+let pass = 0, fail = 0;
+function put(rawHeaders) {
+  return new Promise((resolve) => {
+    const body = Buffer.from("hello upload");
+    // rawHeaders: flat [name, value, ...] so duplicates reach the server exactly as sent.
+    const req = http.request({ host: "127.0.0.1", port, method: "PUT", path: "/api/notes/origin-test/files", setHost: false,
+      headers: ["Host", "shareanything.top", "X-Forwarded-Proto", "https", "Content-Type", "text/plain", "X-File-Name", "a.txt", "Content-Length", String(body.length), ...rawHeaders] }, (res) => {
+      let t = ""; res.on("data", (c) => (t += c)); res.on("end", () => resolve({ status: res.statusCode, body: t }));
+    });
+    req.on("error", (e) => resolve({ status: 0, body: e.code }));
+    req.end(body);
+  });
+}
+const cases = [
+  ["valid Origin (production)", ["Origin", "https://shareanything.top"], 201],
+  ["valid Origin + Sec-Fetch-Site: same-origin (what Chrome sends)", ["Origin", "https://shareanything.top", "Sec-Fetch-Site", "same-origin"], 201],
+  ["missing Origin (curl, scripts: supported on purpose)", [], 201],
+  ["invalid Origin (another site)", ["Origin", "https://evil.example"], 403],
+  ["malformed Origin", ["Origin", "https://"], 403],
+  ["Origin: null", ["Origin", "null"], 403],
+  ["Origin with a path", ["Origin", "https://shareanything.top/x"], 403],
+  ["http downgrade", ["Origin", "http://shareanything.top"], 403],
+  ["two Origin headers (valid + evil)", ["Origin", "https://shareanything.top", "Origin", "https://evil.example"], 403],
+  ["cross-site browser request with Origin stripped", ["Sec-Fetch-Site", "cross-site"], 403],
+];
+for (const [name, headers, want] of cases) {
+  const r = await put(headers);
+  r.status === want ? pass++ : fail++;
+  console.log(`${r.status === want ? "PASS" : "FAIL"}  ${name}  → ${r.status} ${r.status === 403 ? r.body : ""}`);
+}
+// Keep-alive after a refusal: the refused body is drained, so the next request on a reused socket still works.
+const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+const viaAgent = (origin) => new Promise((resolve) => {
+  const req = http.request({ host: "127.0.0.1", port, method: "PUT", path: "/api/notes/origin-test/files", agent, headers: { host: "shareanything.top", "x-forwarded-proto": "https", origin, "content-type": "text/plain", "x-file-name": "b.txt", "content-length": "5" } }, (res) => { res.resume(); res.on("end", () => resolve(res.statusCode)); });
+  req.on("error", (e) => resolve(e.code)); req.end("hello");
+});
+const a = await viaAgent("https://evil.example"), b = await viaAgent("https://shareanything.top");
+const okKeep = a === 403 && b === 201;
+okKeep ? pass++ : fail++;
+console.log(`${okKeep ? "PASS" : "FAIL"}  refused upload then valid upload on the same kept-alive connection  → ${a}, ${b}`);
+agent.destroy(); const gone = new Promise((r) => child.on("exit", r)); child.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

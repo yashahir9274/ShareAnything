@@ -91,7 +91,7 @@ export function InstallInstructions({ platform, canPrompt, compact = false }: { 
     <button
       type="button"
       onClick={() => void install()}
-      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-white transition hover:brightness-105"
+      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-on-accent transition hover:brightness-105"
     >
       <PhoneIcon /> Install app
     </button>
@@ -114,7 +114,7 @@ export function InstallInstructions({ platform, canPrompt, compact = false }: { 
             <p className="text-sm leading-6 text-ink-muted">
               It opens ShareAnything on your phone with the steps to add it to your home screen. Works on iPhone and Android.
             </p>
-            <button type="button" onClick={() => void copy()} className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+            <button type="button" onClick={() => void copy()} className="text-sm font-medium text-accent-text underline-offset-4 hover:underline">
               {copied ? "Link copied" : "Copy the link instead"}
             </button>
           </div>

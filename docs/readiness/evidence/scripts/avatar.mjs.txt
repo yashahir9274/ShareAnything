@@ -1,0 +1,25 @@
+// Avatar colour change: a before/after swatch, and the migration of a saved identity.
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const BASE = "http://127.0.0.1:3998", OUT = process.argv[2], KEY = process.argv[3];
+const b = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: "new" });
+// 1. swatch: old vs new, at the real avatar sizes, on light and dark surfaces
+const p = await b.newPage(); await p.setViewport({ width: 900, height: 150, deviceScaleFactor: 2 });
+const av = (c, s, f) => `<span style="display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:${c};color:#fff;font:600 ${f}px system-ui;width:${s}px;height:${s}px">AS</span>`;
+const row = (bg, ink) => `<div style="background:${bg};color:${ink};padding:18px 22px;display:flex;gap:22px;align-items:center;font:13px system-ui;height:39px">
+  <span style="width:150px">Before #e8461f (3.94:1)</span>${av("#e8461f", 24, 10)}${av("#e8461f", 32, 12)}${av("#e8461f", 36, 14)}<b style="color:#e8461f">Asha</b>
+  <span style="width:150px;margin-left:20px">After #c2410c (5.18:1)</span>${av("#c2410c", 24, 10)}${av("#c2410c", 32, 12)}${av("#c2410c", 36, 14)}<b style="color:#c2410c">Asha</b>
+  <span style="margin-left:14px;background:#ff5c35;color:#1a0f0b;border-radius:999px;padding:6px 14px;font-weight:600">Coral button</span></div>`;
+await p.setContent(`<body style="margin:0">${row("#ffffff", "#0b1420")}${row("#1b2532", "#e7ecf2")}</body>`);
+await p.screenshot({ path: `${OUT}/avatar-colour-before-after.png` });
+// 2. migration: a saved identity with the old colour gets the new one, same id and name
+const q = await b.newPage();
+await q.evaluateOnNewDocument((k) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ id: "u1a2b3c4d5e6f7a8", name: "Asha", color: "#e8461f", secret: "x".repeat(40) })); }, KEY);
+await q.goto(`${BASE}/avatar-migrate-${Date.now()}`, { waitUntil: "networkidle2" });
+const [c] = await q.$$('xpath/.//button[.//*[normalize-space(text())="Chat"]]'); await c.click(); await new Promise((r) => setTimeout(r, 1500));
+const saved = await q.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+const shown = await q.evaluate(() => [...document.querySelectorAll("span[title]")].filter((e) => e.className.includes("rounded-full")).map((e) => getComputedStyle(e).backgroundColor));
+console.log(`migration: saved colour ${saved.color}, name ${saved.name}, id kept ${saved.id === "u1a2b3c4d5e6f7a8"}; avatar backgrounds on screen: ${[...new Set(shown)].join(" ") || "(none)"}`);
+console.log(saved.color === "#c2410c" && shown.length > 0 && shown.every((x) => x === "rgb(194, 65, 12)") ? "PASS" : "FAIL");
+await b.close();

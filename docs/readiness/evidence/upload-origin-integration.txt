@@ -1,0 +1,13 @@
+PASS  valid Origin (production)  → 201 
+PASS  valid Origin + Sec-Fetch-Site: same-origin (what Chrome sends)  → 201 
+PASS  missing Origin (curl, scripts: supported on purpose)  → 201 
+PASS  invalid Origin (another site)  → 403 {"error":"Cross-origin upload refused"}
+PASS  malformed Origin  → 403 {"error":"Cross-origin upload refused"}
+PASS  Origin: null  → 403 {"error":"Cross-origin upload refused"}
+PASS  Origin with a path  → 403 {"error":"Cross-origin upload refused"}
+PASS  http downgrade  → 403 {"error":"Cross-origin upload refused"}
+PASS  two Origin headers (valid + evil)  → 403 {"error":"Cross-origin upload refused"}
+PASS  cross-site browser request with Origin stripped  → 403 {"error":"Cross-origin upload refused"}
+PASS  refused upload then valid upload on the same kept-alive connection  → 403, 201
+
+11 passed, 0 failed

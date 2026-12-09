@@ -1,0 +1,68 @@
+== run.mjs
+PASS  GET /new redirects to a fresh note  — /dgcv9jixpt
+PASS  Typing in the editor works (headings and list via shortcuts)
+PASS  Second browser receives the note live
+PASS  Edits from the second browser appear in the first
+PASS  Chat messages reach the other person
+PASS  File upload (image + PDF) appears in the Files tab
+PASS  Code snippet is created
+PASS  Uploaded files are stored with ids  — hill-trail.jpg, trip-itinerary.pdf, packing-check.py
+PASS  File download returns the file  — 200 application/pdf 63700 bytes
+PASS  Existing file share page returns 200  — 200
+PASS  File share page is noindex  — noindex
+PASS  QR code shows in the share dialog
+PASS  Note opens on a phone-size screen
+PASS  Re-lock period can be chosen (1 hour)
+PASS  Protected note hides content from a new visitor
+PASS  Protected note hides its file list and chat from a new visitor
+PASS  Correct password unlocks the note
+PASS  Uploading to a protected note without unlocking is refused  — 403
+PASS  Notifications button is present
+19 passed, 0 failed
+== run2.mjs
+PASS  Note text survives a reload
+PASS  Shared link opens the same note in a separate browser
+PASS  No console errors on the note page
+PASS  Note page is noindex  —  <meta name="robots" content="noindex, nofollow"
+PASS  Note page is not publicly cacheable  — private, no-cache, no-store, max-age=0, must-revalidate
+PASS  Chat messages sent at the same moment both arrive on both sides
+PASS  Chat catches up after a dropped connection (message sent while offline arrives)
+PASS  Chat sends again after reconnecting
+PASS  Upload of a 3 MB file is accepted  — 201
+PASS  Downloaded file is byte-identical (SHA-256)  — 3145851 bytes
+PASS  Download is an attachment  — attachment; filename="random.bin"; filename*=UTF-8''random.bin
+PASS  File download is not publicly cacheable at the edge  — private, max-age=3600
+PASS  File download sends X-Robots-Tag noindex  — noindex, nofollow, noarchive
+PASS  File metadata does not reveal the note  — id,name,mime,size,kind,createdAt
+PASS  File page: X-Robots-Tag or meta noindex  — meta
+PASS  Missing file page returns 404  — 404
+PASS  File just under 100 MB uploads and downloads intact  — 201
+PASS  File over 100 MB is refused with 413  — 413 {"error":"Files must be under 100 MB"}
+PASS  Password with a 1-minute re-lock can be set 
+PASS  Locked note: server HTML does not contain the note text
+PASS  Wrong password is refused and the note stays locked  — That password doesn’t match.
+PASS  Correct password unlocks
+PASS  Note locks itself again after the 1-minute re-lock period
+PASS  Share dialog link points at the file page  — http://127.0.0.1:3998/f/4535701be806c8bf25db9b7d81330e47
+PASS  QR image decodes to exactly the share link (module-by-module match)  — 33x33, 0 differing modules
+PASS  Bold formatting (Ctrl+B) works
+PASS  Code block (```) works
+PASS  Pasting a YouTube link embeds the video
+PASS  Manifest is valid with name, start_url, standalone and 192/512 icons  — ShareAnything standalone 192x192,512x512,512x512
+PASS  Service worker served with no-store  — no-store, max-age=0
+FAIL  Service worker registers on a note page  — none (may register only on install/notifications)
+PASS  Admin page loads at its configured path  — 200
+PASS  Admin page is noindex  — noindex, nofollow
+PASS  Admin login refuses a wrong password  — 401
+PASS  Admin API refuses requests without a session  — 401
+PASS  Admin login works and the session can read stats  — 200/200
+PASS  Admin path is not listed in robots.txt or the sitemap
+36 passed, 1 failed
+== run3.mjs
+PASS  File bytes: Cache-Control private  — private, max-age=3600
+PASS  File bytes: X-Robots-Tag noindex  — noindex, nofollow, noarchive
+PASS  Revalidation still answers 304  — 304
+PASS  Over-100 MB file in the Files tab shows 'must be under 100 MB'
+PASS  …and is never sent to the server
+PASS  Turning notifications on registers the service worker  — http://127.0.0.1:3998/sw.js
+6 passed, 0 failed

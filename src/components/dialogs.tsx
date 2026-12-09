@@ -205,7 +205,7 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (va
             </button>
             <button
               type="submit"
-              className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-105"
+              className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-105"
             >
               {options.confirmLabel ?? "OK"}
             </button>

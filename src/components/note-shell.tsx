@@ -32,7 +32,7 @@ export function NoteShell({ noteId, status = "Connecting…" }: { noteId?: strin
             <LockIcon className="h-4 w-4" />
             <span className="hidden sm:inline">Protect</span>
           </span>
-          <span className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold text-white sm:px-4">
+          <span className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold text-on-accent sm:px-4">
             <LinkIcon className="h-4 w-4" />
             <span className="hidden min-[400px]:inline">Share</span>
           </span>
@@ -55,7 +55,7 @@ export function NoteShell({ noteId, status = "Connecting…" }: { noteId?: strin
                 <span className="h-[18px] w-[18px] rounded-md border-[1.8px] border-current opacity-80" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{label}</span>
-                  <span className={`hidden text-[11px] md:block ${index === 0 ? "text-on-strong/60" : "text-ink/40"}`}>
+                  <span className={`hidden text-[11px] md:block ${index === 0 ? "text-on-strong/60" : "text-ink-muted"}`}>
                     {["Write together", "Share anything", "Talk with others"][index]}
                   </span>
                 </span>

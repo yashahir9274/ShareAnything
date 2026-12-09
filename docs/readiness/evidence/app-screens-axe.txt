@@ -1,0 +1,22 @@
+360px note: Document     axe=0 overflowX=false
+360px note: Chat         axe=2 overflowX=false
+    color-contrast (serious) x1: button[type="submit"]
+    label-content-name-mismatch (serious) x1: .sm\:px-2
+360px note: Files        axe=0 overflowX=false
+360px lock screen        axe=0 overflowX=false
+360px file page (code)   axe=1 overflowX=false
+    color-contrast (serious) x1: .bg-accent
+360px start              axe=1 overflowX=false
+    color-contrast (serious) x1: .inline-flex
+1280px note: Document     axe=1 overflowX=false
+    color-contrast (serious) x3: .min-\[400px\]\:inline | .hover\:bg-paper.py-2.md\:flex-none:nth-child(2) > .min-w-0.flex-1 > .text-ink\/40.md\:block.text-\[11px\] | .hover\:bg-paper.py-2.md\:flex-none:nth-child(3) > .min-w-0.flex-1 > .text-ink\/40.md\:block.text-\[11px\]
+1280px note: Chat         axe=2 overflowX=false
+    color-contrast (serious) x4: .min-\[400px\]\:inline | .md\:flex-none.md\:py-2\.5.hover\:bg-paper:nth-child(1) > .min-w-0.flex-1 > .text-ink\/40.md\:block.text-\[11px\] | .md\:flex-none.md\:py-2\.5.hover\:bg-paper:nth-child(2) > .min-w-0.flex-1 > .text-ink\/40.md\:block.text-\[11px\]
+    label-content-name-mismatch (serious) x1: .sm\:px-2
+1280px note: Files        axe=1 overflowX=false
+    color-contrast (serious) x4: button[aria-label="Copy share link"] > .min-\[400px\]\:inline.hidden | .hover\:bg-paper.md\:flex-none.md\:py-2\.5:nth-child(1) > .min-w-0.flex-1 > .text-ink\/40.md\:block.text-\[11px\] | .hover\:bg-paper.md\:flex-none.md\:py-2\.5:nth-child(3) > .min-w-0.flex-1 > .text-ink\/40.md\:block.text-\[11px\]
+1280px lock screen        axe=0 overflowX=false
+1280px file page (code)   axe=1 overflowX=false
+    color-contrast (serious) x1: .bg-accent
+1280px start              axe=1 overflowX=false
+    color-contrast (serious) x1: .inline-flex

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { GIF_ID_PATTERN, type GifResult } from "../src/lib/gifs";
 import { findBlocked } from "./blocked-words";
+import { clientIp } from "./client-ip";
 
 /**
  * GIF search for the chat's GIF tab, via GIPHY. The API key stays on the server.
@@ -37,8 +38,7 @@ function send(res: ServerResponse, status: number, data: unknown, cacheSeconds =
 
 /** 60 searches a minute per visitor, so nobody can burn through the API quota. */
 function allowed(req: IncomingMessage) {
-  const forwarded = process.env.TRUST_PROXY === "1" ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() : "";
-  const who = forwarded || req.socket.remoteAddress || "?";
+  const who = clientIp(req.headers, req.socket.remoteAddress);
   const now = Date.now();
   const recent = (hits.get(who) ?? []).filter((at) => now - at < 60_000);
   if (recent.length >= 60) return false;

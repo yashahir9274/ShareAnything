@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fake ssh for the deploy step: setup commands succeed; the blue-green.sh call prints FAKE_BG_OUT and exits FAKE_BG_EXIT.
+case "$*" in
+  *blue-green.sh*) printf '%s\n' "$*" > "$FAKE_SSH_LOG"; printf '%b\n' "${FAKE_BG_OUT:-}"; exit "${FAKE_BG_EXIT:-0}" ;;
+  *) cat > /dev/null; exit 0 ;;
+esac

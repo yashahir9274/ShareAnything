@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Fake docker for blue-green.sh tests. State lives in $SIM (one dir per scenario); the sandbox is the cwd.
+#   FAIL_BUILD, UNHEALTHY_TAGS="t3 t5", FAIL_UP=<slot>, FAIL_ROUTER_UP, FAIL_NGINX_T, FAIL_RELOAD_CMD,
+#   SILENT_RELOAD_FAIL (reload exits 0 but nginx keeps the old config), PROBE_DOWN, FAIL_TUNNEL, FAIL_STOP=<slot>
+S=$SIM; mkdir -p "$S/images" "$S/c"
+echo "docker $*" >> "$S/log"
+# DIE_ON=<regex on the arguments>: kill the script (pid in $S/pid) with DIE_SIG (default KILL, i.e. a crash/reboot)
+# before doing anything. DIE_ON_PROBE_SLOT=<slot>: kill it when the probe would answer <slot> (just after a switch).
+if [ -n "${DIE_ON:-}" ] && [[ "$*" =~ $DIE_ON ]] && [ ! -f "$S/died" ]; then
+  : > "$S/died"; [ "${RUN_ID:-}" = "$(cat "$S/runid")" ] && kill -"${DIE_SIG:-KILL}" "$(cat "$S/pid")"; [ "${DIE_SIG:-KILL}" = KILL ] && exit 137
+fi
+tag_of() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2-; }
+loaded_slot() { [ -f "$S/router_loaded" ] && sed -n 's/^upstream live { server app-\([a-z]*\):3000; }$/\1/p' "$S/router_loaded"; }
+if [ "$1" = compose ]; then
+  shift 3  # compose -f compose.prod.yml
+  sub=$1; shift
+  case "$sub" in
+    up)
+      svc=${!#}
+      case "$svc" in
+        app-*) slot=${svc#app-}; [ "${FAIL_UP:-}" = "$slot" ] && { echo "compose up failed" >&2; exit 1; }
+               t=$(tag_of "$(echo "$slot" | tr a-z A-Z)_TAG"); [ -f "$S/images/$t" ] || { echo "pull access denied for shareanything-prod:$t" >&2; exit 1; }
+               echo "running $t" > "$S/c/$slot"; echo "started app-$slot with $t" >> "$S/events" ;;
+        router) [ -n "${FAIL_ROUTER_UP:-}" ] && exit 1
+                echo running > "$S/router"; cp .bluegreen/upstream.conf "$S/router_loaded" 2>/dev/null; echo "router started" >> "$S/events" ;;
+        cloudflared) [ -n "${FAIL_TUNNEL:-}" ] && { echo "tunnel failed" >&2; exit 1; }; echo running > "$S/tunnel" ;;
+      esac ;;
+    ps)
+      if [ "${1:-}" = -q ]; then
+        if [ "$2" = --status ]; then [ -f "$S/router" ] && echo cid-router; else [ -f "$S/c/${2#app-}" ] && echo "cid-${2#app-}"; fi
+      else for f in "$S"/c/*; do [ -e "$f" ] && echo "app-$(basename "$f"): $(cat "$f")"; done; fi ;;
+    stop)
+      svc=${!#}; slot=${svc#app-}; [ "${FAIL_STOP:-}" = "$slot" ] && exit 1
+      [ -f "$S/c/$slot" ] && { sed -i 's/^running /stopped /' "$S/c/$slot"; echo "stopped app-$slot" >> "$S/events"; } ;;
+    exec)
+      shift 2  # -T router
+      [ -f "$S/router" ] || { echo "service router is not running" >&2; exit 1; }
+      case "$1 $2" in
+        "nginx -t") [ -n "${FAIL_NGINX_T:-}" ] && { echo "nginx: [emerg] test failed" >&2; exit 1; }; exit 0 ;;
+        "nginx -s") [ -n "${FAIL_RELOAD_CMD:-}" ] && exit 1
+                    [ -n "${SILENT_RELOAD_FAIL:-}" ] && exit 0
+                    cp .bluegreen/upstream.conf "$S/router_loaded"; echo "router reloaded" >> "$S/events"; exit 0 ;;
+        "wget -qO-") [ -n "${PROBE_DOWN:-}" ] && exit 1
+                     grep -q "listen 127.0.0.1:8099" "$S/router_loaded" 2>/dev/null || exit 1
+                     if [ -n "${DIE_ON_PROBE_SLOT:-}" ] && [ "$(loaded_slot)" = "$DIE_ON_PROBE_SLOT" ] && [ ! -f "$S/died" ]; then
+                       : > "$S/died"; [ "${RUN_ID:-}" = "$(cat "$S/runid")" ] && kill -KILL "$(cat "$S/pid")"; exit 137
+                     fi
+                     loaded_slot; exit 0 ;;
+      esac ;;
+    logs) exit 0 ;;
+  esac
+  exit 0
+fi
+case "$1" in
+  build) [ -n "${FAIL_BUILD:-}" ] && { echo "build failed" >&2; exit 1; }; t=${3#shareanything-prod:}; : > "$S/images/$t"; echo "built $t" >> "$S/events" ;;
+  inspect) slot=${!#}; slot=${slot#cid-}; [ -f "$S/c/$slot" ] || exit 1
+           read -r st t < "$S/c/$slot"; [ "$st" = running ] || { echo exited; exit 0; }
+           case " ${UNHEALTHY_TAGS:-} " in *" $t "*) echo unhealthy ;; *) echo healthy ;; esac ;;
+  image) [ -f "$S/images/${3#shareanything-prod:}" ] ;;
+  logs) exit 0 ;;
+  images) ls "$S/images" ;;
+  rmi) t=${2#shareanything-prod:}; grep -qs " $t\$" "$S"/c/* && exit 1; rm -f "$S/images/$t"; echo "removed image $t" >> "$S/events" ;;
+esac

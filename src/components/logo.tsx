@@ -25,6 +25,8 @@ export function Brand({ tagline }: { tagline: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
       <LogoMark className="h-9 w-9 shrink-0 transition group-hover:-rotate-6 sm:h-11 sm:w-11" />
+      {/* Where the name is hidden, screen readers still get it, so the logo link has a name. */}
+      <span className="sr-only min-[420px]:hidden">ShareAnything</span>
       {/* Very narrow phones: the logo mark alone (the header buttons need the room). */}
       <span className="hidden min-w-0 min-[420px]:block">
         <span className="block truncate font-display text-[1.35rem] leading-none tracking-tight text-ink transition group-hover:text-accent sm:text-[1.85rem]">

@@ -170,8 +170,11 @@ jobs:
               "cd '${PATH_ON_SERVER}' && touch .env && { grep -v '^${NAME}=' .env || true; cat; } > .env.tmp && mv .env.tmp .env && chmod 600 .env"
           done
 
+          # A copy of the output goes to the runner's temp folder, so "Explain what happened" can quote blue-green.sh's own
+          # error and LIVE SLOT line. pipefail keeps blue-green.sh's exit status as this step's result.
           ssh -p "${PORT}" "${SSH_USER}@${SSH_HOST}" \
-            "cd '${PATH_ON_SERVER}' && bash deploy/production/blue-green.sh '${GITHUB_SHA::12}'"
+            "cd '${PATH_ON_SERVER}' && bash deploy/production/blue-green.sh '${GITHUB_SHA::12}'" 2>&1 \
+            | tee "${RUNNER_TEMP}/switch.log"
 
       # Clear the public pages from Cloudflare's edge cache, so nobody gets HTML from the previous build.
       # It also runs when the switch step failed, because blue-green.sh can fail after the router already points at
@@ -213,6 +216,7 @@ jobs:
           OPERATION: deploy
           SWITCH: ${{ steps.deploy.outcome }}
           PURGE: ${{ steps.purge.outcome }}
+          SWITCH_LOG: ${{ runner.temp }}/switch.log
         run: bash deploy/production/production-report.sh
 
   # Manual rollback: Actions → Deploy ShareAnything → Run workflow → branch "production", operation "rollback-production".
@@ -248,6 +252,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
+          SWITCH_LOG: ${{ runner.temp }}/switch.log
         run: bash deploy/production/rollback-remote.sh
 
       # Runs whenever the rollback step ran, even if it failed after switching slots. Same rules as after a deploy:
@@ -268,4 +273,5 @@ jobs:
           OPERATION: rollback
           SWITCH: ${{ steps.rollback.outcome }}
           PURGE: ${{ steps.purge.outcome }}
+          SWITCH_LOG: ${{ runner.temp }}/switch.log
         run: bash deploy/production/production-report.sh

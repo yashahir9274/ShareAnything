@@ -1,0 +1,54 @@
+// Unit matrix for uploadOriginAllowed. Run: npx tsx origin-unit.mts
+const { uploadOriginAllowed } = await import("file:///D:/New%20folder/ShareAnything/server/upload-origin.ts");
+let pass = 0, fail = 0;
+const PROD = { publicUrl: "https://shareanything.top", trustProxy: true, encrypted: false };
+const STAGING = { publicUrl: "https://shareanything.yashkumarram.com", trustProxy: true, encrypted: false };
+const LOCAL = { publicUrl: undefined, trustProxy: false, encrypted: false };
+// Production router always sends Host = visitor's host and X-Forwarded-Proto: https.
+const prodReq = (h: Record<string, string> = {}) => ({ host: "shareanything.top", "x-forwarded-proto": "https", ...h });
+const cases: [string, Record<string, string | string[]>, typeof PROD, boolean][] = [
+  ["prod: valid origin", prodReq({ origin: "https://shareanything.top" }), PROD, true],
+  ["prod: valid origin + Sec-Fetch-Site same-origin", prodReq({ origin: "https://shareanything.top", "sec-fetch-site": "same-origin" }), PROD, true],
+  ["prod: origin with explicit :443", prodReq({ origin: "https://shareanything.top:443" }), PROD, true],
+  ["prod: origin in upper case", prodReq({ origin: "HTTPS://ShareAnything.TOP" }), PROD, true],
+  ["prod: www host via tunnel (optional hostname)", prodReq({ host: "www.shareanything.top", origin: "https://www.shareanything.top" }), PROD, true],
+  ["prod: missing Origin (curl/script)", prodReq(), PROD, true],
+  ["prod: other site", prodReq({ origin: "https://evil.example" }), PROD, false],
+  ["prod: look-alike suffix", prodReq({ origin: "https://shareanything.top.evil.example" }), PROD, false],
+  ["prod: look-alike prefix", prodReq({ origin: "https://evilshareanything.top" }), PROD, false],
+  ["prod: http downgrade of our host", prodReq({ origin: "http://shareanything.top" }), PROD, false],
+  ["prod: our host, other port", prodReq({ origin: "https://shareanything.top:8443" }), PROD, false],
+  ["prod: staging site trying to upload to production", prodReq({ origin: "https://shareanything.yashkumarram.com" }), PROD, false],
+  ["prod: Origin null (sandboxed iframe / privacy)", prodReq({ origin: "null" }), PROD, false],
+  ["prod: malformed Origin", prodReq({ origin: "https://" }), PROD, false],
+  ["prod: garbage Origin", prodReq({ origin: "not a url" }), PROD, false],
+  ["prod: Origin with a path", prodReq({ origin: "https://shareanything.top/evil" }), PROD, false],
+  ["prod: Origin with credentials", prodReq({ origin: "https://user:pw@shareanything.top" }), PROD, false],
+  ["prod: non-http scheme", prodReq({ origin: "file://shareanything.top" }), PROD, false],
+  ["prod: javascript: scheme", prodReq({ origin: "javascript:alert(1)" }), PROD, false],
+  ["prod: Sec-Fetch-Site cross-site, no Origin", prodReq({ "sec-fetch-site": "cross-site" }), PROD, false],
+  ["prod: Sec-Fetch-Site same-site (sibling subdomain)", prodReq({ origin: "https://shareanything.top", "sec-fetch-site": "same-site" }), PROD, false],
+  ["prod: Sec-Fetch-Site none (typed in / bookmark)", prodReq({ "sec-fetch-site": "none" }), PROD, true],
+  ["prod: duplicated Origin header, first valid", prodReq({ origin: ["https://shareanything.top", "https://evil.example"] as unknown as string }), PROD, true],
+  ["prod: forged Host + matching Origin (DNS rebinding style)", prodReq({ host: "evil.example", origin: "https://evil.example" }), PROD, true],
+  ["prod: Host with junk characters", prodReq({ host: "evil.example/x", origin: "https://evil.example/x" }), PROD, false],
+  ["staging: valid origin", { host: "shareanything.yashkumarram.com", "x-forwarded-proto": "https", origin: "https://shareanything.yashkumarram.com" }, STAGING, true],
+  ["staging: CloudPanel passes an internal Host (127.0.0.1:3020): PUBLIC_URL still matches", { host: "127.0.0.1:3020", origin: "https://shareanything.yashkumarram.com" }, STAGING, true],
+  ["staging: production origin refused", { host: "shareanything.yashkumarram.com", "x-forwarded-proto": "https", origin: "https://shareanything.top" }, STAGING, false],
+  ["proxy: X-Forwarded-Proto ignored without TRUST_PROXY", { host: "app.local", "x-forwarded-proto": "https", origin: "https://app.local" }, LOCAL, false],
+  ["proxy: X-Forwarded-Proto list, first value used", { host: "app.local", "x-forwarded-proto": "https, http", origin: "https://app.local" }, { ...LOCAL, trustProxy: true }, true],
+  ["proxy: bogus X-Forwarded-Proto falls back to connection scheme", { host: "app.local", "x-forwarded-proto": "gopher", origin: "http://app.local" }, { ...LOCAL, trustProxy: true }, true],
+  ["local dev: http://localhost:3000", { host: "localhost:3000", origin: "http://localhost:3000" }, LOCAL, true],
+  ["local dev: phone on the LAN", { host: "192.168.1.20:3000", origin: "http://192.168.1.20:3000" }, LOCAL, true],
+  ["local dev: IPv6 loopback", { host: "[::1]:3000", origin: "http://[::1]:3000" }, LOCAL, true],
+  ["local dev: other local port refused", { host: "localhost:3000", origin: "http://localhost:5173" }, LOCAL, false],
+  ["direct TLS (no proxy): https origin", { host: "app.local", origin: "https://app.local" }, { ...LOCAL, encrypted: true }, true],
+  ["no Host header, origin not PUBLIC_URL", { origin: "https://x.example" }, LOCAL, false],
+];
+for (const [name, headers, opts, want] of cases) {
+  const got = uploadOriginAllowed(headers as never, opts);
+  got === want ? pass++ : fail++;
+  console.log(`${got === want ? "PASS" : "FAIL"}  ${name}  → ${got ? "allowed" : "refused"}`);
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -1,5 +1,7 @@
-import { createReadStream, promises as fs } from "fs";
+import { promises as fs } from "fs";
+import type { FileHandle } from "fs/promises";
 import type { IncomingMessage, ServerResponse } from "http";
+import { pipeline, type Readable } from "stream";
 import { isValidFileId, type FileKind } from "../src/lib/files";
 import { isValidNoteId } from "../src/lib/note-types";
 import { cleanUser } from "../src/lib/chat";
@@ -7,6 +9,7 @@ import { FileError, fileBlobPath, getFile, saveUpload } from "./file-store";
 import { checkNoteAccess } from "./note-store";
 import { isRemoved } from "./removed-store";
 import { blockedMessage, findBlocked, maskBlocked } from "./blocked-words";
+import { uploadOriginAllowed } from "./upload-origin";
 
 /**
  * HTTP endpoints for the media manager, handled before Next.js:
@@ -42,16 +45,14 @@ async function handleUpload(req: IncomingMessage, res: ServerResponse, noteId: s
   if (req.method !== "PUT" && req.method !== "POST") {
     return sendJson(res, 405, { error: "Method not allowed" });
   }
-  // Uploads come from our own page; refuse cross-site form posts.
-  const origin = req.headers.origin;
-  const originHost = (() => {
-    try {
-      return origin ? new URL(origin).host : null;
-    } catch {
-      return "invalid";
-    }
-  })();
-  if (origin && originHost !== req.headers.host) {
+  // Uploads come from our own page; refuse cross-site requests (rules and the non-browser exception: upload-origin.ts).
+  const allowed = uploadOriginAllowed(req.headers, {
+    publicUrl: process.env.PUBLIC_URL,
+    trustProxy: process.env.TRUST_PROXY === "1",
+    encrypted: Boolean((req.socket as { encrypted?: boolean }).encrypted),
+  });
+  if (!allowed) {
+    req.resume(); // drain the body so the connection can be reused
     return sendJson(res, 403, { error: "Cross-origin upload refused" });
   }
   if (!(await checkNoteAccess(noteId, req.headers["x-note-token"]))) {
@@ -115,67 +116,100 @@ async function handleMeta(res: ServerResponse, fileId: string) {
   sendJson(res, 200, { id, name, mime, size, kind, createdAt, ...(uploadedBy ? { uploadedBy } : {}) });
 }
 
+/**
+ * Sends a file body once the headers are out. pipeline() (unlike pipe()) handles errors on both sides: a read error
+ * half way, or the visitor leaving, closes this one connection and the file, instead of an unhandled 'error' event
+ * taking the whole server down or leaving the response hanging.
+ */
+export function sendFileStream(res: ServerResponse, body: Readable) {
+  pipeline(body, res, (error) => {
+    if (!error) return;
+    // A visitor closing the tab mid-download is normal; anything else is worth a log line.
+    if ((error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE") console.error("File download failed", error);
+    if (!res.destroyed) res.destroy();
+  });
+}
+
 async function handleRaw(req: IncomingMessage, res: ServerResponse, fileId: string, download: boolean) {
   const file = await getFile(fileId);
+  // Open the file before answering, and take its size from the open handle: if it's gone, unreadable or not a
+  // regular file, the visitor gets a clean 404 instead of headers followed by a broken body. Once open, the bytes stay
+  // readable even if the file is deleted meanwhile.
+  let handle: FileHandle | undefined;
   let size: number;
   try {
-    if (!file) throw new Error();
-    size = (await fs.stat(fileBlobPath(fileId))).size;
+    if (!file) throw new Error("no metadata");
+    handle = await fs.open(fileBlobPath(fileId), "r");
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error("not a regular file");
+    size = info.size;
   } catch {
+    await handle?.close().catch(() => {});
     return sendJson(res, 404, { error: "File not found" });
   }
+  let streaming = false;
+  try {
+    const inline = !download && INLINE_KINDS.has(file.kind);
+    const textLike = file.kind === "code" || file.kind === "text";
+    const headers: Record<string, string> = {
+      // Code and text are always plain text, so an uploaded .html can't run as a page here.
+      "Content-Type": !inline
+        ? "application/octet-stream"
+        : textLike
+          ? "text/plain; charset=utf-8"
+          : file.mime,
+      "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", file.name),
+      "X-Content-Type-Options": "nosniff",
+      // private: the visitor's browser may keep it for an hour, but no shared cache (Cloudflare, a proxy) may store
+      // a user's upload, so deleting a file or locking its note isn't undone by a copy at the edge.
+      "Cache-Control": "private, max-age=3600",
+      // Uploads are never search results, even if a crawler ignores robots.txt or finds a direct link.
+      "X-Robots-Tag": "noindex, nofollow, noarchive",
+      // A file's bytes never change under its id: browsers revalidate with a tiny 304 instead of downloading again.
+      ETag: `"${fileId}-${size}${download ? "-d" : ""}"`,
+      "Last-Modified": new Date(file.createdAt).toUTCString(),
+      "Accept-Ranges": "bytes",
+      "Cross-Origin-Resource-Policy": "same-site",
+    };
+    // Block scripts if someone opens e.g. an SVG directly. (PDF viewers need to run, so skip it there.)
+    if (file.kind !== "pdf") headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
-  const inline = !download && INLINE_KINDS.has(file.kind);
-  const textLike = file.kind === "code" || file.kind === "text";
-  const headers: Record<string, string> = {
-    // Code and text are always plain text, so an uploaded .html can't run as a page here.
-    "Content-Type": !inline
-      ? "application/octet-stream"
-      : textLike
-        ? "text/plain; charset=utf-8"
-        : file.mime,
-    "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", file.name),
-    "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "public, max-age=3600",
-    // A file's bytes never change under its id: browsers revalidate with a tiny 304 instead of downloading again.
-    ETag: `"${fileId}-${size}${download ? "-d" : ""}"`,
-    "Last-Modified": new Date(file.createdAt).toUTCString(),
-    "Accept-Ranges": "bytes",
-    "Cross-Origin-Resource-Policy": "same-site",
-  };
-  // Block scripts if someone opens e.g. an SVG directly. (PDF viewers need to run, so skip it there.)
-  if (file.kind !== "pdf") headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-
-  const etag = headers.ETag;
-  const ifNoneMatch = String(req.headers["if-none-match"] ?? "");
-  if (ifNoneMatch && ifNoneMatch.split(/\s*,\s*/).some((tag) => tag === etag || tag === `W/${etag}` || tag === "*")) {
-    res.writeHead(304, { ETag: etag, "Cache-Control": headers["Cache-Control"], "Last-Modified": headers["Last-Modified"] });
-    return res.end();
-  }
-
-  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
-  if (range && (range[1] || range[2]) && size > 0) {
-    let start = range[1] ? Number(range[1]) : size - Number(range[2]);
-    let end = range[1] && range[2] ? Number(range[2]) : size - 1;
-    start = Math.max(0, start);
-    end = Math.min(end, size - 1);
-    if (start > end) {
-      res.writeHead(416, { ...headers, "Content-Range": `bytes */${size}` });
+    const etag = headers.ETag;
+    const ifNoneMatch = String(req.headers["if-none-match"] ?? "");
+    if (ifNoneMatch && ifNoneMatch.split(/\s*,\s*/).some((tag) => tag === etag || tag === `W/${etag}` || tag === "*")) {
+      res.writeHead(304, { ETag: etag, "Cache-Control": headers["Cache-Control"], "Last-Modified": headers["Last-Modified"] });
       return res.end();
     }
-    res.writeHead(206, {
-      ...headers,
-      "Content-Range": `bytes ${start}-${end}/${size}`,
-      "Content-Length": String(end - start + 1),
-    });
-    if (req.method === "HEAD") return res.end();
-    createReadStream(fileBlobPath(fileId), { start, end }).pipe(res);
-    return;
-  }
 
-  res.writeHead(200, { ...headers, "Content-Length": String(size) });
-  if (req.method === "HEAD") return res.end();
-  createReadStream(fileBlobPath(fileId)).pipe(res);
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+    if (range && (range[1] || range[2]) && size > 0) {
+      let start = range[1] ? Number(range[1]) : size - Number(range[2]);
+      let end = range[1] && range[2] ? Number(range[2]) : size - 1;
+      start = Math.max(0, start);
+      end = Math.min(end, size - 1);
+      if (start > end) {
+        res.writeHead(416, { ...headers, "Content-Range": `bytes */${size}` });
+        return res.end();
+      }
+      res.writeHead(206, {
+        ...headers,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": String(end - start + 1),
+      });
+      if (req.method === "HEAD") return res.end();
+      streaming = true; // the stream closes the file when it ends, fails or the visitor leaves
+      sendFileStream(res, handle.createReadStream({ start, end }));
+      return;
+    }
+
+    res.writeHead(200, { ...headers, "Content-Length": String(size) });
+    if (req.method === "HEAD") return res.end();
+    streaming = true;
+    sendFileStream(res, handle.createReadStream());
+  } finally {
+    // 304, 416 and HEAD answers (and any error before streaming) never read the file: close it here.
+    if (!streaming) await handle.close().catch(() => {});
+  }
 }
 
 /** Returns true if the request was handled here. */

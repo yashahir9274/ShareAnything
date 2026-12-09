@@ -1,0 +1,56 @@
+
+================ LIGHT ================
+page theme: light; tokens: {"--accent":"#ff5c35","--on-accent":"#1a0f0b","--ink-muted":"#5a6675","--surface":"#fff","--paper":"#eef2f5"}
+-- coral buttons (text-on-accent on --accent), from the live tokens
+  normal                                                                 6.12:1  PASS
+  hover (filter: brightness(1.05) on the whole button)                   6.22:1  PASS
+  own chat bubble 'edited' label (text-on-accent/85)                     5.04:1  PASS
+  install dialog link (text-accent-text on surface)                      5.71:1  PASS
+  own message mention chip (bg-white/20 over coral)                      7.45:1  PASS
+  disabled, opacity 0.6 over the surface                                 2.45:1  below 3:1 (exempt: disabled control, WCAG 1.4.3)
+  disabled, opacity 0.5 over the surface                                 1.98:1  below 3:1 (exempt: disabled control, WCAG 1.4.3)
+  disabled, opacity 0.4 over the surface                                 1.65:1  below 3:1 (exempt: disabled control, WCAG 1.4.3)
+  button shape vs surface (WCAG 1.4.11 non-text, 3:1)                    3.07:1  PASS
+-- sidebar hints and file counts (text-ink-muted)
+  on surface                                                             5.85:1  PASS
+  on paper (row hover)                                                   5.19:1  PASS
+-- rendered elements (computed colours)
+  note: Chat (own message): measured 12 coral/hint elements on screen, lowest 5.19:1 (muted "Storage" rgba(90, 102, 117, 1.000) on rgb(238, 242, 245))
+  note: Files: measured 26 coral/hint elements on screen, lowest 5.19:1 (muted "Storage" rgba(90, 102, 117, 1.000) on rgb(238, 242, 245))
+  note: Document: measured 19 coral/hint elements on screen, lowest 5.19:1 (muted "Storage" rgba(90, 102, 117, 1.000) on rgb(238, 242, 245))
+-- axe WCAG 2.2 AA
+  note: Document     axe violations=0
+  note: Chat         axe violations=1
+    label-content-name-mismatch (serious) x1: .sm\:px-2
+  note: Files        axe violations=0
+  file page (code)   axe violations=0
+  start              axe violations=0
+
+================ DARK ================
+page theme: dark; tokens: {"--accent":"#ff6b47","--on-accent":"#1a0f0b","--ink-muted":"#9aa7b6","--surface":"#1b2532","--paper":"#0d131b"}
+-- coral buttons (text-on-accent on --accent), from the live tokens
+  normal                                                                 6.67:1  PASS
+  hover (filter: brightness(1.05) on the whole button)                   6.83:1  PASS
+  own chat bubble 'edited' label (text-on-accent/85)                     5.40:1  PASS
+  install dialog link (text-accent-text on surface)                      5.49:1  PASS
+  own message mention chip (bg-white/20 over coral)                      8.08:1  PASS
+  disabled, opacity 0.6 over the surface                                 3.16:1  below 3:1 (exempt: disabled control, WCAG 1.4.3)
+  disabled, opacity 0.5 over the surface                                 2.58:1  below 3:1 (exempt: disabled control, WCAG 1.4.3)
+  disabled, opacity 0.4 over the surface                                 2.09:1  below 3:1 (exempt: disabled control, WCAG 1.4.3)
+  button shape vs surface (WCAG 1.4.11 non-text, 3:1)                    5.49:1  PASS
+-- sidebar hints and file counts (text-ink-muted)
+  on surface                                                             6.32:1  PASS
+  on paper (row hover)                                                   7.62:1  PASS
+-- rendered elements (computed colours)
+  note: Chat (own message): measured 12 coral/hint elements on screen, lowest 6.40:1 (muted "DocumentWrite together" rgba(154, 167, 182, 1.000) on rgb(26, 36, 49))
+  note: Files: measured 26 coral/hint elements on screen, lowest 6.32:1 (muted "Images0" rgba(154, 167, 182, 1.000) on rgb(27, 37, 50))
+  note: Document: measured 19 coral/hint elements on screen, lowest 6.32:1 (muted "Mono" rgba(154, 167, 182, 1.000) on rgb(27, 37, 50))
+-- axe WCAG 2.2 AA
+  note: Document     axe violations=0
+  note: Chat         axe violations=1
+    label-content-name-mismatch (serious) x1: .sm\:px-2
+  note: Files        axe violations=0
+  file page (code)   axe violations=0
+  start              axe violations=0
+
+2 FAILURE(S)

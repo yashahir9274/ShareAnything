@@ -859,7 +859,7 @@ export function ChatPanel({
                             jumbo
                               ? "px-1 py-0 leading-none"
                               : mine
-                              ? "rounded-br-md bg-accent text-white"
+                              ? "rounded-br-md bg-accent text-on-accent"
                               : mentionsMe
                                 ? "rounded-bl-md border border-accent/60 bg-accent-soft text-ink"
                                 : "rounded-bl-md border border-line bg-surface text-ink"
@@ -875,7 +875,7 @@ export function ChatPanel({
                           />
                           {message.editedAt ? (
                             <span
-                              className={`ml-1.5 text-[10px] italic ${mine && !jumbo ? "text-white/75" : "text-ink-muted"}`}
+                              className={`ml-1.5 text-[10px] italic ${mine && !jumbo ? "text-on-accent/85" : "text-ink-muted"}`}
                               title={`Edited ${new Date(message.editedAt).toLocaleString()}`}
                             >
                               edited
@@ -964,7 +964,7 @@ export function ChatPanel({
               autoComplete="nickname"
               className="min-w-0 flex-1 rounded-full border border-line bg-paper-elevated px-4 py-2 text-sm text-ink outline-none focus:border-accent"
             />
-            <button type="submit" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:brightness-105">
+            <button type="submit" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-105">
               Start chatting
             </button>
           </form>
@@ -1072,7 +1072,7 @@ export function ChatPanel({
                   onClick={() => void voice.stop().then(sendVoice)}
                   disabled={voice.state !== "recording" || voiceSending}
                   aria-label="Send voice message"
-                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-semibold text-white transition hover:brightness-105 active:scale-95 disabled:opacity-50"
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-semibold text-on-accent transition hover:brightness-105 active:scale-95 disabled:opacity-50"
                 >
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z" />
@@ -1152,7 +1152,7 @@ export function ChatPanel({
                 onClick={() => void voice.start()}
                 aria-label="Record a voice message"
                 title="Record a voice message"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition hover:brightness-105 active:scale-95"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition hover:brightness-105 active:scale-95"
               >
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -1164,7 +1164,7 @@ export function ChatPanel({
               type="submit"
               disabled={editing ? sending : (!draft.trim() && !readyIds.length) || sending || uploading}
               aria-label={editing ? "Save edit" : "Send message"}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition hover:brightness-105 active:scale-95 disabled:bg-ink/15 disabled:text-ink-muted"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition hover:brightness-105 active:scale-95 disabled:bg-ink/15 disabled:text-ink-muted"
             >
               {editing ? (
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

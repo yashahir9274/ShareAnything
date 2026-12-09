@@ -1,0 +1,36 @@
+// Before/after screenshots of the proposed contrast fix, by injecting CSS only (no source change).
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import crypto from "node:crypto";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const BASE = process.argv[2], OUT = process.argv[3];
+fs.mkdirSync(OUT, { recursive: true });
+// Proposal: coral fills use the existing --on-accent text token; faint hints use the existing --ink-muted token.
+const AFTER_CSS = `.bg-accent.text-white, .bg-accent .text-white { color: var(--on-accent) !important; }
+  .bg-accent.text-white svg { color: var(--on-accent) !important; }
+  .text-ink\\/40, .text-ink\\/30 { color: var(--ink-muted) !important; }`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: "new" });
+const f = await (await fetch(`${BASE}/api/notes/preview-${crypto.randomBytes(3).toString("hex")}/files`, { method: "PUT", body: Buffer.from("print('hi')\n"), headers: { "content-type": "text/plain", "x-file-name": "hello.py" } })).json();
+const note = `preview-${crypto.randomBytes(3).toString("hex")}`;
+for (const scheme of ["light", "dark"]) {
+  for (const phase of ["before", "after"]) {
+    const ctx = await browser.createBrowserContext(); const p = await ctx.newPage();
+    await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    await p.evaluateOnNewDocument((s) => { try { localStorage.setItem("theme", s); localStorage.setItem("shareanything:theme", s); } catch {} }, scheme);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: "reduce" }]);
+    const shots = [["start", `${BASE}/start`], ["note-chat", `${BASE}/${note}`], ["file-page", `${BASE}/f/${f.id}`]];
+    for (const [name, url] of shots) {
+      await p.goto(url, { waitUntil: "networkidle2" }); await sleep(1200);
+      if (name === "note-chat") { const [b] = await p.$$('xpath/.//button[.//*[normalize-space(text())="Chat"]]'); if (b) { await b.click(); await sleep(900); } }
+      if (phase === "after") await p.addStyleTag({ content: AFTER_CSS });
+      await sleep(300);
+      const theme = await p.evaluate(() => document.documentElement.dataset.theme || "light");
+      await p.screenshot({ path: `${OUT}/${name}-${scheme}-${phase}.png` });
+      console.log(`${name}-${scheme}-${phase}.png (page theme: ${theme})`);
+    }
+    await ctx.close();
+  }
+}
+await browser.close();

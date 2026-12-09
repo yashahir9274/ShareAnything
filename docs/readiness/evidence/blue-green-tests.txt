@@ -1,0 +1,59 @@
+PASS first deploy goes to blue and records it
+PASS successful deploy switches slot, keeps previous image, stops old slot
+PASS failed health check restores the previous tag and leaves the live slot alone
+PASS rollback after a failed deploy uses the last known-good image (t1, not t3)
+PASS OLD BEHAVIOUR (reference): failed deploy overwrote the rollback tag
+PASS first-ever deploy failing its health check leaves no tag behind
+PASS build failure changes nothing
+PASS compose up failure (unexpected error) restores the tag via the exit trap
+PASS nginx -t rejects the config: file restored, tag restored, live unchanged
+PASS reload silently ignored (nginx keeps old config): detected, restored, live unchanged
+PASS reload command fails but nginx did not switch: same safe outcome
+PASS router can't confirm after reload: UNKNOWN, nothing stopped, nothing rolled back
+PASS after UNKNOWN: next deploy refuses while the router still can't answer; images kept
+PASS after UNKNOWN: once the router confirms the new slot, the candidate tag is kept and work continues
+PASS tunnel fails after the switch: reported, new slot recorded live, old slot kept
+PASS router health check fails after the switch: reported accurately, no automatic rollback
+PASS ...and a rollback from there goes back to the previous build (t2)
+PASS stopping the old slot fails after the switch: live slot still reported
+PASS state file and router disagree: refuses without changing anything
+PASS rollback whose target fails its health check: live and tags unchanged
+PASS rollback refuses when the previous image is gone
+PASS upgrade path: router still on an upstream.conf without the probe
+PASS router not running: started with the new config and confirmed
+PASS image cleanup after fail-then-success keeps exactly the two slot images
+PASS status reports the router's view
+PASS missing TUNNEL_TOKEN refuses before anything
+== interruptions, restarts and recovery
+PASS every clean outcome leaves no journal behind
+run.sh: line 20: 14698 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash while the new slot starts (tag already written): next run restores the old tag
+PASS ...and a rollback afterwards uses t1
+run.sh: line 20: 15148 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash during the health check, recovered by the next deploy (not just 'recover')
+run.sh: line 20: 15599 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash just before nginx reloads (file says new, nginx still old): old tag back, upstream.conf repaired; then a server restart keeps serving green
+run.sh: line 20: 15953 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash just before nginx reloads, then the server restarts (nginx loads the new file): candidate kept
+run.sh: line 20: 16299 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash right after nginx switched (before the state file was written): candidate kept
+run.sh: line 20: 16672 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash mid-switch and the router stays down: refuses, keeps both images, operator settles it
+run.sh: line 20: 17086 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS operator confirms the new slot instead: candidate kept
+run.sh: line 20: 17422 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS crash during a rollback is settled the same way (no tag change)
+run.sh: line 20: 17553 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS first-ever deploy crashing before the switch: tag removed, nothing live
+run.sh: line 20: 17866 Killed                     ( cd "$SB" || exit 99; exec env PATH="$B/bin:$PATH" RUN_ID="$rid" "${envs[@]}" bash deploy/production/blue-green.sh "$@" ) > "$SB/out" 2>&1
+PASS router still on a pre-probe upstream.conf, crash before the switch: settled from upstream.conf on disk
+PASS SIGTERM while the new slot starts: trap stops it, restores the tag, removes the journal
+PASS SIGHUP while the new slot starts: trap stops it, restores the tag, removes the journal
+PASS SIGTERM during the switch: journal kept for the next run
+== state validation
+PASS damaged active-slot file: refuses
+PASS damaged journal: refuses, changes nothing
+PASS invalid image tag: refuses
+PASS recover with nothing pending
+
+45 passed, 0 failed

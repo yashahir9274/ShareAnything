@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fake curl: the router's /healthz works if the router runs, its loaded slot runs healthy, and FAIL_ROUTER_HEALTH is unset.
+S=$SIM; [ -n "${FAIL_ROUTER_HEALTH:-}" ] && exit 22; [ -f "$S/router" ] || exit 7
+slot=$(sed -n 's/^upstream live { server app-\([a-z]*\):3000; }$/\1/p' "$S/router_loaded" 2>/dev/null)
+[ -n "$slot" ] && grep -q '^running' "$S/c/$slot" 2>/dev/null || exit 22
+read -r _ t < "$S/c/$slot"; case " ${UNHEALTHY_TAGS:-} " in *" $t "*) exit 22 ;; esac; echo ok

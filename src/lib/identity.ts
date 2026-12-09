@@ -55,6 +55,12 @@ export function getIdentity(): Identity {
     try {
       const parsed = JSON.parse(raw) as Identity;
       if (parsed?.id && parsed.name && parsed.color) {
+        // "#e8461f" was replaced by "#c2410c": white initials on the old orange were only 3.9:1.
+        if (parsed.color === "#e8461f") {
+          const recoloured = { ...parsed, color: "#c2410c" };
+          save(recoloured, false);
+          return recoloured;
+        }
         // Identities from before message editing existed get their secret now.
         if (typeof parsed.secret !== "string" || parsed.secret.length < 32) {
           const upgraded = { ...parsed, secret: randomId() + randomId() };

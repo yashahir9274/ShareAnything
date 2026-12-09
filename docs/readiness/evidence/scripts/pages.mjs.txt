@@ -1,0 +1,72 @@
+// Public page sweep: status, console errors, failed requests, broken images, overflow, fonts, metadata, links, axe (WCAG 2.2 AA).
+import { createRequire } from "node:module";
+import fs from "node:fs";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const axeSrc = fs.readFileSync(require.resolve("../lh/node_modules/axe-core/axe.min.js"), "utf8");
+const BASE = process.argv[2] || "http://127.0.0.1:3998";
+const OUT = process.argv[3] || "pages.json";
+const ORIGIN = "https://shareanything.top";
+const PAGES = ["/", "/how-it-works", "/online-notepad", "/online-clipboard", "/share-text-between-phone-and-pc", "/send-files-without-signup", "/share-documents-online", "/password-protected-notepad", "/pastebin-alternative", "/notepad-pw-alternative", "/wetransfer-alternative", "/faq", "/privacy", "/terms"];
+const SIZES = [[360, 780, true], [768, 1024, true], [1280, 900, false]];
+const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--no-first-run"] });
+const report = [];
+const links = new Set();
+for (const path of PAGES) {
+  const row = { path, sizes: {} };
+  for (const [w, h, mobile] of SIZES) {
+    const ctx = await browser.createBrowserContext();
+    const p = await ctx.newPage();
+    await p.setViewport({ width: w, height: h, isMobile: mobile, hasTouch: mobile });
+    const errors = [], failed = [];
+    p.on("pageerror", (e) => errors.push(String(e.message)));
+    p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    p.on("requestfailed", (r) => failed.push(`${r.failure()?.errorText} ${r.url()}`));
+    p.on("response", (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
+    const resp = await p.goto(BASE + path, { waitUntil: "networkidle0" });
+    await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
+    await new Promise((r) => setTimeout(r, 400));
+    const info = await p.evaluate(() => {
+      const meta = (sel) => document.querySelector(sel)?.getAttribute("content") ?? null;
+      const over = [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > document.documentElement.clientWidth + 1 && getComputedStyle(e).position !== "fixed"; }).slice(0, 5).map((e) => e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : ""));
+      return {
+        title: document.title, description: meta('meta[name="description"]'), canonical: document.querySelector('link[rel="canonical"]')?.href ?? null,
+        robots: meta('meta[name="robots"]'), ogImage: meta('meta[property="og:image"]'), ogTitle: meta('meta[property="og:title"]'), twitter: meta('meta[name="twitter:card"]'),
+        h1: [...document.querySelectorAll("h1")].map((e) => e.innerText.trim()), lang: document.documentElement.lang,
+        jsonld: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => { try { const j = JSON.parse(s.textContent); return [].concat(j["@graph"] || j).map((x) => x["@type"]).join("+"); } catch { return "INVALID"; } }),
+        brokenImgs: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.src),
+        imgsNoAlt: [...document.images].filter((i) => !i.hasAttribute("alt")).map((i) => i.src),
+        overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth, overflowEls: over,
+        fonts: [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family).filter((v, i, a) => a.indexOf(v) === i),
+        fontsFailed: [...document.fonts].filter((f) => f.status === "error").map((f) => f.family),
+        links: [...document.querySelectorAll("a[href]")].map((a) => a.href),
+        ctas: [...document.querySelectorAll('a[href="/new"], a[href$="/new"], a[href="/start"]')].length,
+        words: document.body.innerText.split(/\s+/).length,
+      };
+    });
+    info.links.forEach((l) => links.add(l));
+    delete info.links;
+    let axe = null;
+    if (w !== 768) {
+      await p.evaluate(axeSrc);
+      const res = await p.evaluate(() => window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } }));
+      axe = res.violations.map((v) => `${v.id}(${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`);
+    }
+    row.sizes[w] = { status: resp.status(), errors, failed, axe, ...info };
+    await ctx.close();
+  }
+  report.push(row);
+  const d = row.sizes[1280], m = row.sizes[360];
+  console.log(`${path}  ${d.status}  h1=${d.h1.length} canon=${d.canonical === ORIGIN + (path === "/" ? "/" : path) || d.canonical === ORIGIN + path} robots=${d.robots} og=${!!d.ogImage} ld=${d.jsonld.join(",")} err=${d.errors.length + m.errors.length} fail=${d.failed.length + m.failed.length} broken=${d.brokenImgs.length} noalt=${d.imgsNoAlt.length} overflow360=${m.overflowX}${m.overflowX ? "(" + m.overflowEls.join(",") + ")" : ""} overflow768=${row.sizes[768].overflowX} fonts=${d.fonts.join("/")} axeD=${d.axe.length} axeM=${m.axe.length} words=${d.words} ctas=${d.ctas}`);
+}
+// Internal links
+const internal = [...links].filter((l) => l.startsWith(BASE) || l.startsWith(ORIGIN)).map((l) => l.replace(ORIGIN, BASE).split("#")[0]);
+const uniq = [...new Set(internal)];
+const bad = [];
+for (const u of uniq) { const r = await fetch(u, { redirect: "manual" }); if (r.status >= 300) bad.push(`${r.status} ${u}`); }
+console.log(`internal links checked: ${uniq.length}, non-200: ${bad.length}${bad.length ? "\n  " + bad.join("\n  ") : ""}`);
+const ext = [...links].filter((l) => !l.startsWith(BASE) && !l.startsWith(ORIGIN));
+console.log(`external links: ${[...new Set(ext)].join(" ")}`);
+fs.writeFileSync(OUT, JSON.stringify({ report, badLinks: bad, external: [...new Set(ext)] }, null, 2));
+await browser.close();

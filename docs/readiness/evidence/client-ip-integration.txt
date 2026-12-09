@@ -1,0 +1,7 @@
+PASS  rotating fake X-Forwarded-For no longer dodges the limit: 8 tries, then locked out  — 401,401,401,401,401,401,401,401,429,429
+PASS  adding a fake Cf-Connecting-IP doesn't help  — 429
+PASS  another visitor still gets a normal answer  — 401
+PASS  via Cloudflare: limited per real visitor  — 401,401,401,401,401,401,401,401,429
+PASS  via Cloudflare: a different visitor through the same Cloudflare address is not locked out  — 401
+
+5 passed, 0 failed

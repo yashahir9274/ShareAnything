@@ -412,7 +412,7 @@ export function ProtectDialog({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-50"
+              className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-50"
             >
               {saving ? "Saving…" : locked ? "Save" : "Protect note"}
             </button>

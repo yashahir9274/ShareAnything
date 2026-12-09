@@ -132,7 +132,8 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
   const on = state === "on";
   const install = state === "install";
   const blocked = state === "blocked" || state === "insecure";
-  const label = on ? "Notifications on" : blocked ? "Notifications blocked" : "Turn on notifications";
+  // Starts with the button's visible words ("Notify me", "On", "Blocked") so voice control can find it by them.
+  const label = on ? "Notifications on" : blocked ? "Notifications blocked" : "Notify me: turn on notifications";
 
   return (
     <div ref={wrapRef} className="relative">
@@ -219,7 +220,7 @@ export function NotificationMenu({ noteId, userId }: { noteId: string; userId?: 
               type="button"
               onClick={() => void turnOn()}
               disabled={asking}
-              className="mt-3 w-full rounded-full bg-accent px-3 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-60"
+              className="mt-3 w-full rounded-full bg-accent px-3 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-60"
             >
               {asking ? "Waiting for your answer…" : "Turn on notifications"}
             </button>

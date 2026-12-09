@@ -1,0 +1,19 @@
+// Integration: the real admin login rate limit (8 tries / 10 min per visitor) on a real server started with
+// TRUST_PROXY=1, raw headers as a proxy would deliver them. Wrong passwords only.
+const BASE = process.argv[2];
+let pass = 0, fail = 0;
+const login = async (h) => (await fetch(`${BASE}/sbx-admin/api/login`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: '{"password":"wrong-on-purpose"}' })).status;
+const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}  — ${detail}`); };
+const ATT = "198.51.100.66", CF = "172.71.10.5";
+// A. Attacker connects straight to the server and rotates a fake first X-Forwarded-For value on every try.
+let seq = []; for (let i = 0; i < 10; i++) seq.push(await login({ "x-forwarded-for": `10.9.8.${i}, ${ATT}` }));
+check("rotating fake X-Forwarded-For no longer dodges the limit: 8 tries, then locked out", seq.join(",") === "401,401,401,401,401,401,401,401,429,429", seq.join(","));
+// B. Same attacker also fakes Cf-Connecting-IP: still locked out (its connection isn't from Cloudflare).
+check("adding a fake Cf-Connecting-IP doesn't help", (await login({ "x-forwarded-for": `1.1.1.1, ${ATT}`, "cf-connecting-ip": "8.8.4.4" })) === 429, "429");
+// C. Someone else is not affected by the attacker's lockout.
+check("another visitor still gets a normal answer", (await login({ "x-forwarded-for": "203.0.113.50" })) === 401, "401");
+// D. Through Cloudflare: the limit follows Cf-Connecting-IP, whatever comes first in X-Forwarded-For.
+seq = []; for (let i = 0; i < 9; i++) seq.push(await login({ "x-forwarded-for": `10.1.1.${i}, 203.0.113.9, ${CF}`, "cf-connecting-ip": "203.0.113.9" }));
+check("via Cloudflare: limited per real visitor", seq.join(",") === "401,401,401,401,401,401,401,401,429", seq.join(","));
+check("via Cloudflare: a different visitor through the same Cloudflare address is not locked out", (await login({ "x-forwarded-for": `203.0.113.10, ${CF}`, "cf-connecting-ip": "203.0.113.10" })) === 401, "401");
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

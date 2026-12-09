@@ -1,0 +1,21 @@
+// Test server: the real file endpoints (module path in argv[2]) in a throwaway data folder (the cwd).
+// One extra route, test-only, streams a body that fails half way, through the module's streaming helper if it has one.
+import { createServer } from "http";
+import { Readable } from "stream";
+
+const mod = await import(process.argv[2]);
+const port = Number(process.argv[3]);
+process.on("uncaughtException", (e) => { console.log(`CRASH ${e && (e as Error).message}`); process.exit(70); });
+
+createServer((req, res) => {
+  if (req.url === "/__alive") { res.end("alive"); return; }
+  if (req.url === "/__broken-stream") {
+    let sent = 0;
+    const src = new Readable({ read() { if (sent++ === 0) this.push(Buffer.alloc(64 * 1024, 1)); else this.destroy(Object.assign(new Error("EIO: simulated read failure"), { code: "EIO" })); } });
+    res.writeHead(200, { "Content-Length": String(1024 * 1024) });
+    if (mod.sendFileStream) mod.sendFileStream(res, src);
+    else src.pipe(res); // what the old code did
+    return;
+  }
+  if (!mod.handleFileRequest(req, res)) { res.statusCode = 404; res.end(); }
+}).listen(port, "127.0.0.1", () => console.log("READY"));

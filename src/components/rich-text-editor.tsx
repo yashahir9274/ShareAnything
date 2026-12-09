@@ -330,7 +330,7 @@ function EditorToolbar({ editor, uploadFile }: { editor: Editor; uploadFile: Upl
 
           <ToolbarMenu
             id="block"
-            label="Text style"
+            label={`Text style: ${blockLabel}`}
             width={210}
             active={block !== "paragraph"}
             trigger={<span className="w-[4.6rem] truncate text-left">{blockLabel}</span>}
@@ -347,7 +347,7 @@ function EditorToolbar({ editor, uploadFile }: { editor: Editor; uploadFile: Upl
 
           <ToolbarMenu
             id="font"
-            label="Font"
+            label={`Font: ${fontLabel}`}
             width={200}
             active={Boolean(state.fontFamily)}
             trigger={<span className="w-[3.6rem] truncate text-left">{fontLabel}</span>}
@@ -667,6 +667,9 @@ export function RichTextEditor({
       editorProps: {
         attributes: {
           class: "rich-editor-content outline-none font-sans",
+          // The editor is a role="textbox"; screen readers need its name.
+          "aria-label": "Note text",
+          "aria-multiline": "true",
         },
         handleDrop: (view, event, _slice, moved) => {
           if (moved || !event.dataTransfer?.files?.length) return false;

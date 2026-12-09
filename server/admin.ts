@@ -21,6 +21,7 @@ import { adminDeleteSeen } from "./seen-store";
 import { adminDeleteRemoved, allowBack, removedPeople } from "./removed-store";
 import { adminDeleteChatMeta, adminGroups, personKey } from "./chat-meta";
 import { cleanUser } from "../src/lib/chat";
+import { clientIp } from "./client-ip";
 
 /**
  * The admin panel: a separate page at ADMIN_PATH (default "/sa-control-room"), signed in
@@ -83,8 +84,7 @@ function setSessionCookie(res: ServerResponse, value: string, maxAgeSeconds: num
 // Login attempts: 8 per 10 minutes per visitor.
 const attempts = new Map<string, number[]>();
 function clientKey(req: IncomingMessage) {
-  const forwarded = process.env.TRUST_PROXY === "1" ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() : "";
-  return forwarded || req.socket.remoteAddress || "?";
+  return clientIp(req.headers, req.socket.remoteAddress);
 }
 function allowLogin(req: IncomingMessage) {
   const key = clientKey(req);

@@ -1,0 +1,122 @@
+// Simulates GitHub Actions step conditions for the production and rollback-production jobs of deploy.yml.
+// The purge step runs the real cloudflare-purge.sh against the fake curl; the report step runs production-report.sh;
+// the rollback step runs the real rollback-remote.sh against a fake ssh. Other steps get the scenario's outcome.
+const fs = require("fs"), cp = require("child_process");
+const yaml = require("D:/New folder/ShareAnything/node_modules/js-yaml");
+const REPO = "D:/New folder/ShareAnything", T = process.argv[2], BASH = "C:/Program Files/Git/bin/bash.exe";
+const wf = yaml.load(fs.readFileSync(`${REPO}/.github/workflows/deploy.yml`, "utf8"));
+const TOK = "testtoken_ABC-123";
+const vars = (cacheOn) => ({ "vars.CLOUDFLARE_CACHE_ENABLED": cacheOn ? "true" : "", "secrets.CLOUDFLARE_PURGE_TOKEN": TOK, "runner.temp": `${T}/runner` });
+const unix = (p) => p.replace(/^([A-Za-z]):/, (_, d) => "/" + d.toLowerCase());
+
+function evalIf(expr, ctx) {
+  if (expr === undefined) expr = "success()";
+  expr = String(expr).replace(/^\$\{\{\s*|\s*\}\}$/g, "");
+  if (!/(success|failure|always|cancelled)\(\)/.test(expr)) expr = `success() && (${expr})`;
+  const js = expr
+    .replace(/steps\.(\w[\w-]*)\.outcome/g, (_, id) => JSON.stringify(ctx.outcomes[id] ?? ""))
+    .replace(/success\(\)/g, String(!ctx.failed && !ctx.cancelled))
+    .replace(/failure\(\)/g, String(ctx.failed))
+    .replace(/cancelled\(\)/g, String(ctx.cancelled))
+    .replace(/always\(\)/g, "true");
+  return Function(`return (${js});`)();
+}
+function sh(script, env) {
+  const r = cp.spawnSync(BASH, ["-c", script], { env: { ...process.env, ...env }, encoding: "utf8" });
+  return { rc: r.status, out: (r.stdout || "") + (r.stderr || "") };
+}
+function resolveEnv(stepEnv, v) {
+  const e = {};
+  for (const [k, val] of Object.entries(stepEnv || {})) {
+    e[k] = String(val).replace(/\$\{\{\s*([\w.\-]+)\s*\}\}/g, (_, ref) => (ref in v ? v[ref] : `<${ref}>`));
+  }
+  return e;
+}
+function runJob(jobId, sc) {
+  const job = wf.jobs[jobId], ctx = { outcomes: {}, failed: false, cancelled: false }, log = [];
+  let n = 0;
+  for (const step of job.steps) {
+    const name = step.name || step.uses; n++;
+    if (sc.cancelAfter && n > sc.cancelAfter) ctx.cancelled = true;
+    if (!evalIf(step.if, ctx)) { if (step.id) ctx.outcomes[step.id] = "skipped"; log.push(`  skip ${name}`); continue; }
+    let outcome = "success", note = "";
+    const env = resolveEnv(step.env, { ...vars(sc.cacheOn), ...Object.fromEntries(Object.entries(ctx.outcomes).map(([k, o]) => [`steps.${k}.outcome`, o])) });
+    if ((step.run || "").includes("cloudflare-purge.sh")) {
+      fs.rmSync(`${T}/sim`, { recursive: true, force: true }); fs.mkdirSync(`${T}/sim/tmp`, { recursive: true });
+      // Passed through exactly as the workflow sets them; only the HTTP layer is mocked.
+      if (!env.CLOUDFLARE_PURGE_TOKEN || sc.noToken) env.CLOUDFLARE_PURGE_TOKEN = sc.noToken ? "" : env.CLOUDFLARE_PURGE_TOKEN;
+      const r = sh(`export PATH="${T.replace(/^([A-Za-z]):/, (_, d) => "/" + d.toLowerCase())}/bin:$PATH"; cd "${REPO}" && ${step.run}`, {
+        ...env, MOCK_DIR: `${T}/sim`, MOCK_FX: `${T}/fx`, TMPDIR: `${T}/sim/tmp`, MOCK_SITEMAP: `${T}/fx/good.xml`,
+        MOCK_API_BODY: `${T}/fx/${sc.api || "ok"}.json`, MOCK_API_HTTP: sc.apiHttp || "200", PURGE_RETRY_DELAY: "0", GITHUB_ACTIONS: "true" });
+      outcome = r.rc === 0 ? "success" : "failure"; note = r.out.trim().split("\n").pop();
+    } else if ((step.run || "").includes("production-report.sh")) {
+      const r = sh(`cd "${REPO}" && ${step.run}`, env);
+      outcome = r.rc === 0 ? "success" : "failure"; note = r.out.split("\n").filter((l) => l.startsWith("::error::")).join(" / ");
+      if (/^::(?!error::)/m.test(r.out)) note += " / UNSAFE-WORKFLOW-COMMAND";
+      if (r.out.includes("  | ")) note += " / QUOTED: " + r.out.split("\n").filter((l) => l.startsWith("  | ")).slice(-3).join(" ");
+    } else if (step.id === "deploy" && sc.realDeploy) {
+      fs.rmSync(`${T}/runner`, { recursive: true, force: true }); fs.mkdirSync(`${T}/runner`, { recursive: true });
+      // The real deploy step script, with fake ssh/rsync; secrets are dummies.
+      const r = sh(`export PATH="${unix("C:/Users/yash.ram/AppData/Local/Temp/claude/s/864781968444/scratchpad/checks/fakedeploy")}:$PATH"; cd "${REPO}" && ${step.run}`, {
+        SSH_HOST: "h", SSH_USER: "u", RUNNER_TEMP: `${T}/runner`, GITHUB_SHA: "0123456789abcdef0123", FAKE_BG_OUT: sc.bgOut || "", FAKE_BG_EXIT: sc.bgExit || "0", FAKE_SSH_LOG: `${T}/ssh.log` });
+      outcome = r.rc === 0 ? "success" : "failure"; note = `rc=${r.rc}`;
+    } else if ((step.run || "").includes("rollback-remote.sh") && sc.realRollback) {
+      if (!sc.realDeploy) { fs.rmSync(`${T}/runner`, { recursive: true, force: true }); fs.mkdirSync(`${T}/runner`, { recursive: true }); }
+      const r = sh(`export PATH="/c/Users/yash.ram/AppData/Local/Temp/claude/s/864781968444/scratchpad/checks/fakessh:$PATH"; cd "${REPO}" && ${step.run}`,
+        { ...env, SSH_HOST: "h", SSH_USER: "u", FAKE_SSH_EXIT: sc.sshExit || "0", FAKE_SSH_LOG: `${T}/ssh.log` });
+      outcome = r.rc === 0 ? "success" : "failure";
+    } else {
+      outcome = (sc.outcomes && sc.outcomes[step.id || name]) || "success";
+    }
+    if (ctx.cancelled && outcome === "success" && sc.cancelAfter && n === sc.cancelAfter + 1) outcome = "cancelled";
+    if (step.id) ctx.outcomes[step.id] = outcome;
+    if (outcome === "failure" && !step["continue-on-error"]) ctx.failed = true;
+    log.push(`  RUN  ${name} → ${outcome}${note ? "  | " + note.slice(0, 400) : ""}`);
+  }
+  return { result: ctx.cancelled ? "cancelled" : ctx.failed ? "failure" : "success", log, ran: (s) => log.some((l) => l.startsWith("  RUN") && l.includes(s)), outcomes: ctx.outcomes, text: log.join("\n") };
+}
+let pass = 0, fail = 0;
+function check(title, jobId, sc, expect) {
+  const r = runJob(jobId, sc), bad = [];
+  for (const [k, v] of Object.entries(expect)) {
+    if (k === "result") { if (r.result !== v) bad.push(`result=${r.result} want ${v}`); }
+    else if (k === "match") { if (!new RegExp(v).test(r.text)) bad.push(`missing /${v}/`); }
+    else if (r.ran(k) !== v) bad.push(`${k} ran=${r.ran(k)} want ${v}`);
+  }
+  console.log(`${bad.length ? "FAIL" : "PASS"} ${title}${bad.length ? "  -- " + bad.join("; ") : ""}`);
+  if (bad.length || process.env.V) console.log(r.text);
+  bad.length ? fail++ : pass++;
+}
+const P = "production", R = "rollback-production";
+const PURGE = "Purge public pages", IDX = "Notify IndexNow", EXPL = "Explain what happened";
+console.log("== production deploy job");
+check("deploy ok, cache off, no token → purge skips (exit 0), IndexNow runs, green", P, { noToken: true }, { [PURGE]: true, [IDX]: true, [EXPL]: false, result: "success", match: "nothing to purge" });
+check("deploy ok, cache on, token ok → purged, green", P, { cacheOn: true }, { [PURGE]: true, [IDX]: true, [EXPL]: false, result: "success", match: "Purged 7 public URLs" });
+check("deploy ok, cache on, no token → purge fails, run red, IndexNow still runs, report says build IS live", P, { cacheOn: true, noToken: true }, { [PURGE]: true, [IDX]: true, [EXPL]: true, result: "failure", match: "new build IS live, but the Cloudflare cache purge failed" });
+check("deploy ok, cache on, API 401 → red + report", P, { cacheOn: true, api: "auth", apiHttp: "401" }, { [PURGE]: true, [EXPL]: true, result: "failure", match: "IS live" });
+check("deploy ok, cache on, API 503 → retried, red + report", P, { cacheOn: true, api: "htmlresp", apiHttp: "503" }, { [PURGE]: true, [EXPL]: true, result: "failure", match: "IS live" });
+check("deploy ok, success:false → red + report", P, { cacheOn: true, api: "false" }, { [PURGE]: true, result: "failure", match: "IS live" });
+check("deploy step fails (maybe after switch) → purge still runs, IndexNow skipped, report", P, { cacheOn: true, outcomes: { deploy: "failure" } }, { [PURGE]: true, [IDX]: false, [EXPL]: true, result: "failure", match: "deploy did not complete" });
+check("deploy fails and purge fails → report asks for manual purge", P, { cacheOn: true, noToken: true, outcomes: { deploy: "failure" } }, { [PURGE]: true, [EXPL]: true, result: "failure", match: "purge also did not succeed" });
+check("SSH setup fails → no deploy, no purge, report says unchanged", P, { cacheOn: true, outcomes: { "Start SSH agent": "failure" } }, { [PURGE]: false, [IDX]: false, [EXPL]: true, result: "failure", match: "production is unchanged" });
+check("cancelled during deploy step → purge still runs, report runs", P, { cacheOn: true, cancelAfter: 4 }, { [PURGE]: true, [IDX]: false, [EXPL]: true });
+check("deploy fails before switch, purge ok → deploy failure stays visible (job red)", P, { cacheOn: true, outcomes: { deploy: "failure" } }, { [PURGE]: true, result: "failure", match: "Purge public pages from Cloudflare cache → success" });
+check("purge fails → report still runs and points at LIVE SLOT", P, { cacheOn: true, api: "auth", apiHttp: "401" }, { [EXPL]: true, result: "failure", match: "IS live" });
+check("build-only failure path: setup fails → deploy, purge skipped", P, { outcomes: { "actions/checkout@v4": "failure" } }, { "Sync, then switch slots": false, [PURGE]: false });
+console.log("== rollback-production job");
+check("rollback ok (real script, fake ssh), cache off → green", R, { realRollback: true, noToken: true }, { [PURGE]: true, [EXPL]: false, result: "success" });
+check("rollback ok, purge ok → green", R, { realRollback: true, cacheOn: true }, { [PURGE]: true, [EXPL]: false, result: "success", match: "Purged" });
+check("rollback ok, purge fails (no token) → rollback stands, red, report", R, { realRollback: true, cacheOn: true, noToken: true }, { [PURGE]: true, [EXPL]: true, result: "failure", match: "WAS rolled back, but the Cloudflare cache purge failed" });
+check("rollback ok, purge 403 → same", R, { realRollback: true, cacheOn: true, api: "auth", apiHttp: "403" }, { [PURGE]: true, result: "failure", match: "WAS rolled back" });
+check("rollback fails → purge still runs, report", R, { realRollback: true, sshExit: "1", cacheOn: true }, { [PURGE]: true, [EXPL]: true, result: "failure", match: "rollback did not complete" });
+check("SSH setup fails → nothing run", R, { cacheOn: true, outcomes: { "Add host key": "failure" } }, { [PURGE]: false, [EXPL]: true, result: "failure", match: "production is unchanged" });
+console.log("== original error preserved (real deploy step, fake ssh)");
+const SW = "Sync, then switch slots";
+check("deploy succeeds → step success, no report", P, { realDeploy: true, bgOut: "Building\nLIVE SLOT: green" }, { [SW]: true, [EXPL]: false, result: "success", match: `${SW} → success` });
+check("blue-green fails after a confirmed switch → step fails (exit code kept through tee), report quotes LIVE SLOT", P, { realDeploy: true, bgExit: "1", bgOut: "Router health check failed\nLIVE SLOT: green (confirmed by the router)" }, { [SW]: true, [PURGE]: true, [EXPL]: true, result: "failure", match: "blue-green.sh reported: LIVE SLOT: green \\(confirmed by the router\\)" });
+check("blue-green can't confirm → report quotes LIVE SLOT: UNKNOWN and the last lines", P, { realDeploy: true, bgExit: "1", bgOut: "nginx did not answer the probe\nLIVE SLOT: UNKNOWN" }, { [EXPL]: true, result: "failure", match: "LIVE SLOT: UNKNOWN.*QUOTED: .*nginx did not answer" });
+check("blue-green fails before the switch with exit 3 → step fails with rc=3, report says unchanged slot", P, { realDeploy: true, bgExit: "3", bgOut: "app-green is unhealthy\nLIVE SLOT: blue (unchanged)" }, { result: "failure", match: "rc=3[\\s\\S]*blue-green.sh reported: LIVE SLOT: blue \\(unchanged\\)" });
+check("log lines that look like workflow commands are quoted, not executed", P, { realDeploy: true, bgExit: "1", bgOut: "::warning::fake\n::add-mask::x\nLIVE SLOT: blue (unchanged)" }, { result: "failure", match: "^(?![\\s\\S]*UNSAFE-WORKFLOW-COMMAND)[\\s\\S]*QUOTED: .*::add-mask::x" });
+check("deploy ok but purge fails → report quotes LIVE SLOT from the deploy log", P, { realDeploy: true, cacheOn: true, noToken: true, bgOut: "LIVE SLOT: green" }, { [EXPL]: true, result: "failure", match: "IS live.*blue-green.sh reported: LIVE SLOT: green" });
+check("rollback fails → report quotes the rollback's own error", R, { realRollback: true, sshExit: "1", cacheOn: true }, { [EXPL]: true, result: "failure", match: "QUOTED: .*app-blue is unhealthy" });
+console.log(`\n${pass} passed, ${fail} failed`);

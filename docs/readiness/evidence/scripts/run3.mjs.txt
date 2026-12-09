@@ -1,0 +1,40 @@
+// Follow-up checks: oversized upload in the real UI, notifications → service worker, file headers after the fix.
+import { createRequire } from "node:module";
+import crypto from "node:crypto";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const BASE = process.argv[2] || "http://127.0.0.1:3998";
+const BIG = process.argv[3];
+const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0, fail = 0;
+const check = (n, ok, d = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${d ? "  — " + d : ""}`); };
+const id = () => crypto.randomBytes(4).toString("hex");
+
+const up = await fetch(`${BASE}/api/notes/audit-hdr-${id()}/files`, { method: "PUT", body: Buffer.from("hello"), headers: { "content-type": "text/plain", "x-file-name": "h.txt" } });
+const f = await up.json();
+const raw = await fetch(`${BASE}/api/files/${f.id}/raw`);
+check("File bytes: Cache-Control private", /^private/.test(raw.headers.get("cache-control") || ""), raw.headers.get("cache-control"));
+check("File bytes: X-Robots-Tag noindex", /noindex/.test(raw.headers.get("x-robots-tag") || ""), raw.headers.get("x-robots-tag"));
+const r304 = await fetch(`${BASE}/api/files/${f.id}/raw`, { headers: { "if-none-match": raw.headers.get("etag") } });
+check("Revalidation still answers 304", r304.status === 304, r304.status);
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--no-first-run"] });
+try {
+  const ctx = await browser.createBrowserContext();
+  await ctx.overridePermissions(BASE, ["notifications"]);
+  const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 900 });
+  await p.goto(`${BASE}/audit-ui-${id()}`, { waitUntil: "networkidle2" });
+  await p.waitForSelector('.ProseMirror[contenteditable="true"]'); await sleep(800);
+  const [tab] = await p.$$('xpath/.//button[.//*[normalize-space(text())="Files"]]'); await tab.click(); await sleep(800);
+  let putSeen = false; p.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/files")) putSeen = true; });
+  const inputs = await p.$$('input[type="file"]');
+  await inputs[inputs.length - 1].uploadFile(BIG);
+  const msg = await p.waitForFunction(() => /must be under 100 MB/i.test(document.body.innerText), { timeout: 15000 }).then(() => true).catch(() => false);
+  check("Over-100 MB file in the Files tab shows 'must be under 100 MB'", msg);
+  check("…and is never sent to the server", !putSeen);
+  const bell = await p.$('button[aria-label*="otification"], button[title*="otification"]');
+  if (bell) { await bell.click(); await sleep(1500); const ok = await p.$$('xpath/.//button[contains(., "Turn on") or contains(., "Enable") or contains(., "Allow")]'); if (ok[0]) { await ok[0].click(); } await sleep(4000); }
+  const reg = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return r ? (r.active || r.installing || r.waiting)?.scriptURL || "registered" : null; });
+  check("Turning notifications on registers the service worker", !!reg, reg || "none");
+} finally { await browser.close(); console.log(`\n${pass} passed, ${fail} failed`); }

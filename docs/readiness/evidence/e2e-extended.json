@@ -1,0 +1,187 @@
+[
+  {
+    "name": "Note text survives a reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Shared link opens the same note in a separate browser",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "No console errors on the note page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Note page is noindex",
+    "ok": true,
+    "detail": " <meta name=\"robots\" content=\"noindex, nofollow\""
+  },
+  {
+    "name": "Note page is not publicly cacheable",
+    "ok": true,
+    "detail": "private, no-cache, no-store, max-age=0, must-revalidate"
+  },
+  {
+    "name": "Chat messages sent at the same moment both arrive on both sides",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Chat catches up after a dropped connection (message sent while offline arrives)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Chat sends again after reconnecting",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Upload of a 3 MB file is accepted",
+    "ok": true,
+    "detail": "201"
+  },
+  {
+    "name": "Downloaded file is byte-identical (SHA-256)",
+    "ok": true,
+    "detail": "3145851 bytes"
+  },
+  {
+    "name": "Download is an attachment",
+    "ok": true,
+    "detail": "attachment; filename=\"random.bin\"; filename*=UTF-8''random.bin"
+  },
+  {
+    "name": "File download is not publicly cacheable at the edge",
+    "ok": true,
+    "detail": "private, max-age=3600"
+  },
+  {
+    "name": "File download sends X-Robots-Tag noindex",
+    "ok": true,
+    "detail": "noindex, nofollow, noarchive"
+  },
+  {
+    "name": "File metadata does not reveal the note",
+    "ok": true,
+    "detail": "id,name,mime,size,kind,createdAt"
+  },
+  {
+    "name": "File page: X-Robots-Tag or meta noindex",
+    "ok": true,
+    "detail": "meta"
+  },
+  {
+    "name": "Missing file page returns 404",
+    "ok": true,
+    "detail": "404"
+  },
+  {
+    "name": "File just under 100 MB uploads and downloads intact",
+    "ok": true,
+    "detail": "201"
+  },
+  {
+    "name": "File over 100 MB is refused with 413",
+    "ok": true,
+    "detail": "413 {\"error\":\"Files must be under 100 MB\"}"
+  },
+  {
+    "name": "Password with a 1-minute re-lock can be set",
+    "ok": true,
+    "detail": "{\"ok\":true,\"token\":\"<removed>\",\"recoveryCode\":\"<removed>\"}"
+  },
+  {
+    "name": "Locked note: server HTML does not contain the note text",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Wrong password is refused and the note stays locked",
+    "ok": true,
+    "detail": "That password doesn’t match."
+  },
+  {
+    "name": "Correct password unlocks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Note locks itself again after the 1-minute re-lock period",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Share dialog link points at the file page",
+    "ok": true,
+    "detail": "http://127.0.0.1:3998/f/736a367542b31d9b4226462b57e3c2a5"
+  },
+  {
+    "name": "QR image decodes to exactly the share link (module-by-module match)",
+    "ok": true,
+    "detail": "33x33, 0 differing modules"
+  },
+  {
+    "name": "Bold formatting (Ctrl+B) works",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Code block (```) works",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Pasting a YouTube link embeds the video",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Manifest is valid with name, start_url, standalone and 192/512 icons",
+    "ok": true,
+    "detail": "ShareAnything standalone 192x192,512x512,512x512"
+  },
+  {
+    "name": "Service worker served with no-store",
+    "ok": true,
+    "detail": "no-store, max-age=0"
+  },
+  {
+    "name": "Service worker registers on a note page",
+    "ok": false,
+    "detail": "none (may register only on install/notifications)"
+  },
+  {
+    "name": "Admin page loads at its configured path",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "Admin page is noindex",
+    "ok": true,
+    "detail": "noindex, nofollow"
+  },
+  {
+    "name": "Admin login refuses a wrong password",
+    "ok": true,
+    "detail": "401"
+  },
+  {
+    "name": "Admin API refuses requests without a session",
+    "ok": true,
+    "detail": "401"
+  },
+  {
+    "name": "Admin login works and the session can read stats",
+    "ok": true,
+    "detail": "200/200"
+  },
+  {
+    "name": "Admin path is not listed in robots.txt or the sitemap",
+    "ok": true,
+    "detail": ""
+  }
+]

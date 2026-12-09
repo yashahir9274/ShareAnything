@@ -378,7 +378,7 @@ export function MediaManager({
               type="button"
               onClick={() => inputRef.current?.click()}
               aria-label="Upload"
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold text-white transition hover:brightness-105 sm:h-10 sm:px-4"
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold text-on-accent transition hover:brightness-105 sm:h-10 sm:px-4"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                 <path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14" />
@@ -400,7 +400,7 @@ export function MediaManager({
                 }`}
               >
                 {entry.label}
-                <span className={filter === entry.id ? "text-on-strong/60" : "text-ink/30"}>{counts[entry.id]}</span>
+                <span className={filter === entry.id ? "text-on-strong/60" : "text-ink-muted"}>{counts[entry.id]}</span>
               </button>
             ))}
           </div>
@@ -696,7 +696,7 @@ function SnippetDialog({
             type="button"
             onClick={() => void save()}
             disabled={!text.trim() || saving}
-            className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-40"
+            className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-40"
           >
             {saving ? "Saving…" : "Save & share"}
           </button>

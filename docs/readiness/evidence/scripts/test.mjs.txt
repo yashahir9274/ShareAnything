@@ -1,0 +1,115 @@
+// Regression tests for file streaming. Usage: node test.mjs <path-to-file-http.ts>
+// Each scenario runs against a fresh server process in a fresh data folder, so a crash is visible as a dead process.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import http from "node:http";
+
+const MODULE = path.resolve(process.argv[2]);
+const REPO = "D:/New folder/ShareAnything";
+const TSX = `${REPO}/node_modules/tsx/dist/cli.mjs`;
+let pass = 0, fail = 0;
+const check = (name, ok, detail = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function startServer() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sa-filetest-"));
+  fs.mkdirSync(path.join(dir, ".data", "files"), { recursive: true });
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, [TSX, path.join(import.meta.dirname, "srv.mts"), "file:///" + MODULE.replace(/\\/g, "/"), String(port)], { cwd: dir, env: { ...process.env, TSX_TSCONFIG_PATH: `${REPO}/tsconfig.json` } });
+  let out = ""; child.stdout.on("data", (d) => (out += d)); child.stderr.on("data", (d) => (out += d));
+  const exited = new Promise((r) => child.on("exit", (code) => r(code)));
+  for (let i = 0; i < 200 && !out.includes("READY"); i++) await sleep(50);
+  if (!out.includes("READY")) throw new Error("server did not start: " + out);
+  const base = `http://127.0.0.1:${port}`;
+  const addFile = (bytes, extra = {}) => {
+    const id = crypto.randomBytes(16).toString("hex");
+    fs.writeFileSync(path.join(dir, ".data", "files", `${id}.json`), JSON.stringify({ id, noteId: "t", name: "f.bin", mime: "application/octet-stream", size: bytes ? bytes.length : 1, kind: "other", createdAt: Date.now(), ...extra }));
+    if (bytes) fs.writeFileSync(path.join(dir, ".data", "files", `${id}.bin`), bytes);
+    return id;
+  };
+  const alive = async () => { try { return (await (await fetch(`${base}/__alive`)).text()) === "alive"; } catch { return false; } };
+  const stop = async () => { child.kill(); await exited; fs.rmSync(dir, { recursive: true, force: true }); };
+  return { dir, base, addFile, alive, stop, exited, out: () => out, child };
+}
+// Raw request that reports how the response ended: complete, aborted, or error.
+function rawGet(url, headers = {}) {
+  return new Promise((resolve) => {
+    const req = http.get(url, { headers }, (res) => {
+      let n = 0; res.on("data", (c) => (n += c.length));
+      res.on("end", () => resolve({ status: res.statusCode, bytes: n, ended: "complete", headers: res.headers }));
+      res.on("aborted", () => resolve({ status: res.statusCode, bytes: n, ended: "aborted" }));
+      res.on("error", () => resolve({ status: res.statusCode, bytes: n, ended: "error" }));
+    });
+    req.on("error", (e) => resolve({ status: 0, ended: "request-error:" + e.code }));
+    req.setTimeout(10000, () => { req.destroy(); resolve({ status: 0, ended: "TIMEOUT (response left hanging)" }); });
+  });
+}
+
+const s = await startServer();
+try {
+  const data = crypto.randomBytes(256 * 1024);
+  const id = s.addFile(data);
+  const ok = await rawGet(`${s.base}/api/files/${id}/raw`);
+  check("normal download: 200 with every byte", ok.status === 200 && ok.bytes === data.length && ok.ended === "complete", `${ok.status} ${ok.bytes}`);
+  const part = await rawGet(`${s.base}/api/files/${id}/raw`, { range: "bytes=100-199" });
+  check("range request: 206 with 100 bytes", part.status === 206 && part.bytes === 100, `${part.status} ${part.bytes}`);
+  const head = await fetch(`${s.base}/api/files/${id}/raw`, { method: "HEAD" });
+  check("HEAD: 200, no body", head.status === 200 && (await head.text()) === "", head.status);
+  const etag = ok.headers.etag;
+  const nm = await rawGet(`${s.base}/api/files/${id}/raw`, { "if-none-match": etag });
+  check("revalidation: 304", nm.status === 304, nm.status);
+
+  const missing = s.addFile(null); // metadata, no blob
+  const r1 = await rawGet(`${s.base}/api/files/${missing}/raw`);
+  check("blob missing: 404, server still up", r1.status === 404 && (await s.alive()), `${r1.status} ${r1.ended}`);
+
+  // The blob turns into something unreadable after metadata exists (a directory: stat succeeds, reading fails).
+  const dirId = s.addFile(Buffer.from("x"));
+  fs.rmSync(path.join(s.dir, ".data", "files", `${dirId}.bin`)); fs.mkdirSync(path.join(s.dir, ".data", "files", `${dirId}.bin`));
+  const r2 = await rawGet(`${s.base}/api/files/${dirId}/raw`);
+  await sleep(300);
+  const up2 = await s.alive();
+  check("blob unreadable (EISDIR after stat): no crash, no hanging response", up2 && !String(r2.ended).startsWith("TIMEOUT"), `${r2.status} ${r2.ended}${up2 ? "" : " | " + s.out().trim().split("\n").pop()}`);
+  check("blob unreadable: answered 404 before any body was sent", r2.status === 404, `${r2.status}`);
+} finally { await s.stop(); }
+
+// Read error half way through a body whose headers are already sent.
+const s2 = await startServer();
+try {
+  const r = await rawGet(`${s2.base}/__broken-stream`);
+  await sleep(300);
+  const up = await s2.alive();
+  check("read error mid-download: connection closed (not left hanging), server still up", up && (r.ended === "aborted" || r.ended === "error" || r.ended.startsWith("request-error")), `${r.ended}, ${r.bytes ?? 0} of 1048576 bytes${up ? "" : " | " + s2.out().trim().split("\n").pop()}`);
+} finally { await s2.stop(); }
+
+// Client gives up half way through a large download: the server must clean up and keep serving.
+const s3 = await startServer();
+try {
+  const big = crypto.randomBytes(40 * 1024 * 1024);
+  const id = s3.addFile(big);
+  await new Promise((resolve) => { const req = http.get(`${s3.base}/api/files/${id}/raw`, (res) => { res.once("data", () => { req.destroy(); resolve(); }); }); req.on("error", () => resolve()); });
+  await sleep(500);
+  const again = await rawGet(`${s3.base}/api/files/${id}/raw`);
+  check("client aborts a 40 MB download: server keeps serving, next download complete", (await s3.alive()) && again.bytes === big.length, `${again.bytes}`);
+  fs.rmSync(path.join(s3.dir, ".data", "files", `${id}.bin`));
+  check("…and the aborted download's file handle was released (file can be deleted)", !fs.existsSync(path.join(s3.dir, ".data", "files", `${id}.bin`)));
+  // The file is deleted while someone is downloading it.
+  const big2 = crypto.randomBytes(20 * 1024 * 1024);
+  const id2 = s3.addFile(big2);
+  const got = await new Promise((resolve) => {
+    const chunks = []; let deleted = false;
+    http.get(`${s3.base}/api/files/${id2}/raw`, (res) => {
+      res.on("data", (c) => { chunks.push(c); if (!deleted) { deleted = true; try { fs.rmSync(path.join(s3.dir, ".data", "files", `${id2}.bin`)); } catch (e) { deleted = "rm failed: " + e.code; } } });
+      res.on("end", () => resolve({ buf: Buffer.concat(chunks), deleted, ended: "complete" }));
+      res.on("aborted", () => resolve({ buf: Buffer.concat(chunks), deleted, ended: "aborted" }));
+    }).on("error", (e) => resolve({ buf: Buffer.alloc(0), deleted, ended: e.code }));
+  });
+  const after = await rawGet(`${s3.base}/api/files/${id2}/raw`);
+  check("file deleted mid-download: download finishes intact or closes cleanly, no crash, then 404", (await s3.alive()) && (got.ended !== "complete" || got.buf.equals(big2)) && after.status === 404, `${got.ended}, ${got.buf.length} bytes, deleted=${got.deleted}, then ${after.status}`);
+} finally { await s3.stop(); }
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,31 @@
+== production deploy job
+PASS deploy ok, cache off, no token → purge skips (exit 0), IndexNow runs, green
+PASS deploy ok, cache on, token ok → purged, green
+PASS deploy ok, cache on, no token → purge fails, run red, IndexNow still runs, report says build IS live
+PASS deploy ok, cache on, API 401 → red + report
+PASS deploy ok, cache on, API 503 → retried, red + report
+PASS deploy ok, success:false → red + report
+PASS deploy step fails (maybe after switch) → purge still runs, IndexNow skipped, report
+PASS deploy fails and purge fails → report asks for manual purge
+PASS SSH setup fails → no deploy, no purge, report says unchanged
+PASS cancelled during deploy step → purge still runs, report runs
+PASS deploy fails before switch, purge ok → deploy failure stays visible (job red)
+PASS purge fails → report still runs and points at LIVE SLOT
+PASS build-only failure path: setup fails → deploy, purge skipped
+== rollback-production job
+PASS rollback ok (real script, fake ssh), cache off → green
+PASS rollback ok, purge ok → green
+PASS rollback ok, purge fails (no token) → rollback stands, red, report
+PASS rollback ok, purge 403 → same
+PASS rollback fails → purge still runs, report
+PASS SSH setup fails → nothing run
+== original error preserved (real deploy step, fake ssh)
+PASS deploy succeeds → step success, no report
+PASS blue-green fails after a confirmed switch → step fails (exit code kept through tee), report quotes LIVE SLOT
+PASS blue-green can't confirm → report quotes LIVE SLOT: UNKNOWN and the last lines
+PASS blue-green fails before the switch with exit 3 → step fails with rc=3, report says unchanged slot
+PASS log lines that look like workflow commands are quoted, not executed
+PASS deploy ok but purge fails → report quotes LIVE SLOT from the deploy log
+PASS rollback fails → report quotes the rollback's own error
+
+26 passed, 0 failed

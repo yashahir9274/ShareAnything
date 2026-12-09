@@ -70,3 +70,27 @@ ShareAnything's verified combination fits none of these groups: **one link with 
 | Collaborative editing without an account | Google Docs (needs a Google account, assumption), Etherpad | "Google Docs alternative without an account" (careful, factual) |
 | File sharing without sign-up | WeTransfer ("without an account") | Expand `/send-files-without-signup`; "WeTransfer alternative for small files" |
 | Live code editing | Codeshare | Not a fit today (code snippets aren't a live code editor). Skip or describe accurately. |
+
+## Update, 6 December 2026
+
+Fetched again: **LocalSend** (title "LocalSend: Share files to nearby devices"; description "free, open-source,
+cross-platform file sharing tool … to nearby devices"; H1 "Share files without the cloud"). notepad.pw still answers
+automated fetches with HTTP 403, so its positioning stays unverified.
+
+LocalSend, PairDrop and Snapdrop are **nearby, device-to-device** tools: both devices must be on the same network (LocalSend
+needs an installed app *(assumption from its own description of "nearby devices")*). ShareAnything works across networks
+through a link, keeps the text afterwards, and adds a live note and chat, but it does go through a server and it isn't
+end-to-end encrypted. So the honest angle is "when the other device isn't next to you, or you want the text to stay",
+not "faster than AirDrop".
+
+| Competitor | Their promise (verified) | ShareAnything page that answers the same need | Angle to use (true today) |
+|---|---|---|---|
+| Send Anywhere | files of any size across devices | `/send-files-without-signup` | small files plus a note and chat, no app, no account |
+| WeTransfer | send large files, no account | `/wetransfer-alternative` | says plainly it's for files up to 100 MB |
+| Pastebin | store text for a set period | `/pastebin-alternative` | live editing, highlighted snippets, QR; no expiry |
+| notepad.pw | (unverified, 403) | `/notepad-pw-alternative` | live co-editing, chat, files |
+| PairDrop / Snapdrop | nearby P2P transfer, no signup | `/share-text-between-phone-and-pc`, `/online-clipboard` | works when devices are on different networks; text persists |
+| LocalSend | nearby sharing without the cloud | `/share-text-between-phone-and-pc` | no install on either device |
+
+No new page is proposed for LocalSend or PairDrop: the phone-to-PC and clipboard pages already answer that intent, and an
+"alternative" page would mostly repeat them. Search volumes and rankings were not measured, so none are given.

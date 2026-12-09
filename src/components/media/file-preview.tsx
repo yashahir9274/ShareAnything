@@ -83,7 +83,7 @@ export function FileThumb({ file, compact = false }: { file: NoteFile; compact?:
         <video src={`${fileRawUrl(file.id)}#t=0.5`} muted preload="metadata" className="h-full w-full object-cover opacity-90" />
         <span className="absolute inset-0 flex items-center justify-center">
           <span
-            className={`flex items-center justify-center rounded-full bg-accent text-white shadow-lg ${
+            className={`flex items-center justify-center rounded-full bg-accent text-on-accent shadow-lg ${
               compact ? "h-5 w-5" : "h-10 w-10"
             }`}
           >

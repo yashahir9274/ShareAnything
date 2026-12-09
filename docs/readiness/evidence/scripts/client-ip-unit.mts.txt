@@ -1,0 +1,44 @@
+// Unit matrix for server/client-ip.ts. Usage: tsx client-ip-unit.mts
+const { clientIp, isCloudflareAddress } = await import("file:///D:/New folder/ShareAnything/server/client-ip.ts");
+let pass = 0, fail = 0;
+const old = (h: Record<string, string>, sock: string, trust: boolean) => (trust ? String(h["x-forwarded-for"] ?? "").split(",")[0].trim() : "") || sock || "?";
+function t(name: string, headers: Record<string, string | string[]>, sock: string | undefined, trust: boolean, want: string, showOld = false) {
+  const got = clientIp(headers, sock, trust);
+  const ok = got === want; ok ? pass++ : fail++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}  → ${got}${ok ? "" : ` (want ${want})`}${showOld ? `   [old code: ${old(headers as Record<string, string>, sock ?? "", trust)}]` : ""}`);
+}
+const CF = "172.71.10.5", CF6 = "2606:4700:10::6816:1", V = "203.0.113.7", ATT = "198.51.100.66", NGX = "172.18.0.3";
+console.log("== local development / no proxy (TRUST_PROXY unset): forwarded headers ignored");
+t("plain connection", {}, "127.0.0.1", false, "127.0.0.1");
+t("IPv4-mapped socket address is normalised", {}, "::ffff:127.0.0.1", false, "127.0.0.1");
+t("spoofed X-Forwarded-For ignored", { "x-forwarded-for": "1.2.3.4" }, "192.168.1.20", false, "192.168.1.20");
+t("spoofed Cf-Connecting-IP ignored", { "cf-connecting-ip": "1.2.3.4" }, "192.168.1.20", false, "192.168.1.20");
+t("no socket address", {}, undefined, false, "unknown");
+console.log("== production: router REPLACES X-Forwarded-For with Cloudflare's Cf-Connecting-IP (behaviour preserved)");
+t("visitor via Cloudflare tunnel", { "x-forwarded-for": V, "x-real-ip": V, "cf-connecting-ip": V }, NGX, true, V, true);
+t("IPv6 visitor", { "x-forwarded-for": "2001:DB8::1", "cf-connecting-ip": "2001:db8::1" }, NGX, true, "2001:db8::1");
+t("client-sent X-Forwarded-For never reaches the app (router replaced it)", { "x-forwarded-for": V, "cf-connecting-ip": V }, NGX, true, V);
+t("health check from the server itself (no Cf-Connecting-IP → router sends its peer)", { "x-forwarded-for": "172.18.0.1" }, NGX, true, "172.18.0.1");
+console.log("== staging: CloudPanel nginx APPENDS the address that connected to it");
+t("visitor via Cloudflare", { "x-forwarded-for": `${V}, ${CF}`, "cf-connecting-ip": V }, "127.0.0.1", true, V, true);
+t("visitor via Cloudflare (IPv6 edge)", { "x-forwarded-for": `${V}, ${CF6}`, "cf-connecting-ip": V }, "127.0.0.1", true, V);
+t("ATTACK via Cloudflare: fake first X-Forwarded-For value", { "x-forwarded-for": `9.9.9.9, ${ATT}, ${CF}`, "cf-connecting-ip": ATT }, "127.0.0.1", true, ATT, true);
+t("ATTACK direct to the server IP: fake X-Forwarded-For", { "x-forwarded-for": `9.9.9.9, ${ATT}` }, "127.0.0.1", true, ATT, true);
+t("ATTACK direct: fake X-Forwarded-For AND fake Cf-Connecting-IP", { "x-forwarded-for": `9.9.9.9, ${ATT}`, "cf-connecting-ip": "8.8.8.8" }, "127.0.0.1", true, ATT, true);
+t("ATTACK direct: X-Forwarded-For claims a Cloudflare address first", { "x-forwarded-for": `${CF}, ${ATT}`, "cf-connecting-ip": "8.8.8.8" }, "127.0.0.1", true, ATT, true);
+t("ATTACK: rotating fake first values all map to one key (a)", { "x-forwarded-for": `1.1.1.1, ${ATT}` }, "127.0.0.1", true, ATT);
+t("ATTACK: rotating fake first values all map to one key (b)", { "x-forwarded-for": `2.2.2.2, ${ATT}` }, "127.0.0.1", true, ATT);
+t("if CloudPanel already restores the real visitor IP, that is used", { "x-forwarded-for": `${V}, ${V}`, "cf-connecting-ip": V }, "127.0.0.1", true, V);
+console.log("== malformed input");
+t("garbage last value → socket address", { "x-forwarded-for": "1.2.3.4, not-an-ip" }, "10.0.0.9", true, "10.0.0.9");
+t("empty header → socket address", { "x-forwarded-for": "" }, "10.0.0.9", true, "10.0.0.9");
+t("trailing comma → socket address", { "x-forwarded-for": "1.2.3.4," }, "10.0.0.9", true, "10.0.0.9");
+t("header sent twice (array) → last of the last", { "x-forwarded-for": ["9.9.9.9", `8.8.8.8, ${ATT}`] }, "127.0.0.1", true, ATT);
+t("Cloudflare peer but Cf-Connecting-IP is garbage → the Cloudflare address", { "x-forwarded-for": CF, "cf-connecting-ip": "<script>" }, "127.0.0.1", true, CF);
+t("Cloudflare peer, Cf-Connecting-IP holds two values → the Cloudflare address", { "x-forwarded-for": CF, "cf-connecting-ip": "1.1.1.1, 2.2.2.2" }, "127.0.0.1", true, CF);
+t("nothing usable at all", { "x-forwarded-for": "x" }, undefined, true, "unknown");
+console.log("== Cloudflare ranges");
+for (const [ip, want] of [["104.16.0.1", true], ["172.71.255.255", true], ["162.159.1.1", true], ["2606:4700::1", true], ["2a06:98c7::1", true], ["8.8.8.8", false], ["172.72.0.1", false], ["127.0.0.1", false], ["137.23.57.199", false], ["2001:db8::1", false]] as const) {
+  const ok = isCloudflareAddress(ip) === want; ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${ip} is ${want ? "" : "not "}Cloudflare`);
+}
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

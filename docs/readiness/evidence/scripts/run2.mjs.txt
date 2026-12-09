@@ -1,0 +1,229 @@
+// Extra end-to-end checks for the audit (sandbox server only, isolated .data). Usage: node run2.mjs <base> <outDir>
+import { createRequire } from "node:module";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const { io } = require("D:/New folder/ShareAnything/node_modules/socket.io-client");
+const QRCode = require("D:/New folder/ShareAnything/node_modules/qrcode");
+
+const BASE = process.argv[2] || "http://127.0.0.1:3998";
+const OUT = process.argv[3] || "audit2";
+fs.mkdirSync(OUT, { recursive: true });
+const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const ADMIN_PW = fs.readFileSync(process.env.ADMIN_FILE, "utf8").trim();
+const ADMIN_PATH = "/sbx-admin";
+const uid = () => crypto.randomBytes(4).toString("hex");
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail: String(detail) }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, String(e?.message || e).slice(0, 300)); } };
+
+async function newPage(browser, { width = 1280, height = 900 } = {}) {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width, height });
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(String(e.message || e)));
+  page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text()); });
+  return page;
+}
+const editorSel = '.ProseMirror[contenteditable="true"]';
+async function openNote(p, id) { await p.goto(`${BASE}/${id}`, { waitUntil: "networkidle2" }); await p.waitForSelector(editorSel, { timeout: 20000 }); await sleep(600); }
+async function openTab(p, label) {
+  const [btn] = await p.$$(`xpath/.//button[.//*[normalize-space(text())="${label}"]]`);
+  if (!btn) throw new Error(`tab ${label} not found`);
+  await btn.click(); await sleep(700);
+}
+const bodyHas = (p, s, timeout = 15000) => p.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, s).then(() => true).catch(() => false);
+async function upload(noteId, buf, name, extra = {}) {
+  const r = await fetch(`${BASE}/api/notes/${noteId}/files`, { method: "PUT", body: buf, headers: { "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(name), ...extra }, duplex: "half" });
+  let body = null; try { body = await r.json(); } catch {}
+  return { status: r.status, body };
+}
+function socketCall(sock, ev, payload) { return new Promise((res) => sock.timeout(10000).emit(ev, payload, (err, reply) => res(err ? { ok: false, error: String(err) } : reply))); }
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--no-first-run"] });
+try {
+  // ---------- Notes: refresh persistence and shared link in a fresh context
+  const NOTE = `audit-${uid()}`, marker = `persist-${uid()}`;
+  await step("Note text survives a reload", async () => {
+    const a = await newPage(browser);
+    await openNote(a, NOTE);
+    await a.click(editorSel); await a.keyboard.type(`Remember this: ${marker}`);
+    await sleep(2500);
+    await a.reload({ waitUntil: "networkidle2" }); await a.waitForSelector(editorSel); await sleep(1000);
+    check("Note text survives a reload", (await a.$eval(".ProseMirror", (e) => e.innerText)).includes(marker));
+    const fresh = await newPage(browser);
+    await openNote(fresh, NOTE);
+    check("Shared link opens the same note in a separate browser", (await fresh.$eval(".ProseMirror", (e) => e.innerText)).includes(marker));
+    check("No console errors on the note page", a.errors.length === 0 && fresh.errors.length === 0, [...a.errors, ...fresh.errors].slice(0, 3).join(" | "));
+    // Server-side HTML for an unprotected note: noindex and not publicly cacheable
+    const r = await fetch(`${BASE}/${NOTE}`);
+    const html = await r.text();
+    check("Note page is noindex", /<meta name="robots" content="[^"]*noindex/.test(html) || /noindex/.test(r.headers.get("x-robots-tag") || ""), (r.headers.get("x-robots-tag") || "") + " " + (html.match(/<meta name="robots" content="[^"]*"/) || [""])[0]);
+    const cc = r.headers.get("cache-control") || "";
+    check("Note page is not publicly cacheable", /private|no-store|no-cache/.test(cc) && !/s-maxage/.test(cc), cc);
+    await a.browserContext().close(); await fresh.browserContext().close();
+  });
+
+  // ---------- Chat: messages sent at the same moment, then a reconnect
+  await step("Chat", async () => {
+    const CH = `audit-chat-${uid()}`;
+    const a = await newPage(browser), b = await newPage(browser);
+    await openNote(a, CH); await openNote(b, CH);
+    for (const [p, n] of [[a, "Ana"], [b, "Ben"]]) { await openTab(p, "Chat"); await p.type('input[placeholder="Your name"]', n); await p.click('button[type="submit"]'); }
+    const msg = 'textarea[placeholder^="Message"], input[placeholder^="Message"]';
+    await a.waitForSelector(msg); await b.waitForSelector(msg);
+    await a.type(msg, "same-time-from-ana"); await b.type(msg, "same-time-from-ben");
+    await Promise.all([a.keyboard.press("Enter"), b.keyboard.press("Enter")]);
+    const both = (await bodyHas(a, "same-time-from-ben")) && (await bodyHas(b, "same-time-from-ana")) && (await bodyHas(a, "same-time-from-ana")) && (await bodyHas(b, "same-time-from-ben"));
+    check("Chat messages sent at the same moment both arrive on both sides", both);
+    await b.setOfflineMode(true); await sleep(3000);
+    await a.type(msg, "sent-while-ben-offline"); await a.keyboard.press("Enter"); await sleep(1500);
+    await b.setOfflineMode(false);
+    check("Chat catches up after a dropped connection (message sent while offline arrives)", await bodyHas(b, "sent-while-ben-offline", 30000));
+    await b.type(msg, "ben-back-online"); await b.keyboard.press("Enter");
+    check("Chat sends again after reconnecting", await bodyHas(a, "ben-back-online", 15000));
+    await a.browserContext().close(); await b.browserContext().close();
+  });
+
+  // ---------- Files: integrity, headers, 100 MB boundary
+  await step("Files", async () => {
+    const FN = `audit-files-${uid()}`;
+    const buf = crypto.randomBytes(3 * 1024 * 1024 + 123);
+    const up = await upload(FN, buf, "random.bin");
+    check("Upload of a 3 MB file is accepted", up.status === 201 && up.body?.id, `${up.status}`);
+    const raw = await fetch(`${BASE}/api/files/${up.body.id}/raw?download=1`);
+    const got = Buffer.from(await raw.arrayBuffer());
+    check("Downloaded file is byte-identical (SHA-256)", sha(got) === sha(buf), `${got.length} bytes`);
+    check("Download is an attachment", /attachment/.test(raw.headers.get("content-disposition") || ""), raw.headers.get("content-disposition"));
+    check("File download is not publicly cacheable at the edge", !/public|s-maxage/.test(raw.headers.get("cache-control") || "") || /private/.test(raw.headers.get("cache-control") || ""), raw.headers.get("cache-control"));
+    check("File download sends X-Robots-Tag noindex", /noindex/.test(raw.headers.get("x-robots-tag") || ""), raw.headers.get("x-robots-tag") || "(none)");
+    const meta = await (await fetch(`${BASE}/api/files/${up.body.id}`)).json();
+    check("File metadata does not reveal the note", !JSON.stringify(meta).includes(FN), Object.keys(meta).join(","));
+    const page = await fetch(`${BASE}/f/${up.body.id}`);
+    check("File page: X-Robots-Tag or meta noindex", /noindex/.test((page.headers.get("x-robots-tag") || "") + (await page.text())), page.headers.get("x-robots-tag") || "meta");
+    const missing = await fetch(`${BASE}/f/${"0".repeat(32)}`);
+    check("Missing file page returns 404", missing.status === 404, missing.status);
+    if (!process.env.SKIP_BIG) {
+      const MB = 1024 * 1024;
+      const okBig = crypto.randomBytes(100 * MB - 4096);
+      const r1 = await upload(`audit-big-${uid()}`, okBig, "just-under-100mb.bin");
+      let same = false;
+      if (r1.status === 201) { const g = Buffer.from(await (await fetch(`${BASE}/api/files/${r1.body.id}/raw?download=1`)).arrayBuffer()); same = sha(g) === sha(okBig); }
+      check("File just under 100 MB uploads and downloads intact", r1.status === 201 && same, `${r1.status}`);
+      const tooBig = Buffer.alloc(100 * MB + 1, 7);
+      const r2 = await upload(`audit-big-${uid()}`, tooBig, "over-100mb.bin").catch((e) => ({ status: "conn-closed", body: String(e.cause?.code || e.message) }));
+      check("File over 100 MB is refused with 413", r2.status === 413, `${r2.status} ${JSON.stringify(r2.body)}`);
+    }
+  });
+
+  // ---------- Password: wrong password, nothing in server HTML, auto-relock after 1 minute
+  await step("Password", async () => {
+    const PN = `audit-lock-${uid()}`, secretText = `top-secret-${uid()}`, pw = `pw-${uid()}`;
+    const a = await newPage(browser);
+    await openNote(a, PN); await a.click(editorSel); await a.keyboard.type(secretText); await sleep(2000);
+    const sock = io(BASE, { transports: ["websocket"] });
+    await new Promise((r) => sock.on("connect", r));
+    const join = await socketCall(sock, "note:join", { noteId: PN, userId: `u${uid()}`, secret: `s${uid()}${uid()}${uid()}` });
+    const set = await socketCall(sock, "note:set-password", { noteId: PN, password: pw, relockMinutes: 1, secret: `s${uid()}${uid()}${uid()}` });
+    check("Password with a 1-minute re-lock can be set", join?.ok && set?.ok, JSON.stringify(set).slice(0, 160));
+    sock.close();
+    const html = await (await fetch(`${BASE}/${PN}`)).text();
+    check("Locked note: server HTML does not contain the note text", !html.includes(secretText));
+    const c = await newPage(browser);
+    await c.goto(`${BASE}/${PN}`, { waitUntil: "networkidle2" }); await c.waitForSelector('input[type="password"]', { timeout: 15000 });
+    await c.type('input[type="password"]', "definitely-wrong"); await c.keyboard.press("Enter"); await sleep(1500);
+    const t = await c.evaluate(() => document.body.innerText);
+    check("Wrong password is refused and the note stays locked", /doesn.t match/i.test(t) && !t.includes(secretText), t.match(/[^\n]*match[^\n]*/i)?.[0] || "");
+    await c.$eval('input[type="password"]', (e) => (e.value = ""));
+    await c.type('input[type="password"]', pw); await c.keyboard.press("Enter");
+    check("Correct password unlocks", await c.waitForFunction((s) => document.querySelector(".ProseMirror")?.innerText.includes(s), { timeout: 15000 }, secretText).then(() => true).catch(() => false));
+    await sleep(70000);
+    const after = await c.evaluate(() => ({ text: document.body.innerText, pw: !!document.querySelector('input[type="password"]') }));
+    check("Note locks itself again after the 1-minute re-lock period", after.pw && !after.text.includes(secretText));
+    await a.browserContext().close(); await c.browserContext().close();
+  });
+
+  // ---------- QR: the image encodes exactly the share link
+  await step("QR", async () => {
+    const QN = `audit-qr-${uid()}`;
+    const up = await upload(QN, Buffer.from("qr test file\n"), "qr.txt");
+    const p = await newPage(browser);
+    await p.goto(`${BASE}/f/${up.body.id}`, { waitUntil: "networkidle2" });
+    const [btn] = await p.$$('xpath/.//button[contains(normalize-space(.),"Share")]');
+    await btn.click();
+    await p.waitForSelector('img[alt^="QR code"]', { timeout: 8000 });
+    const link = await p.$eval('[role="dialog"] input', (e) => e.value);
+    check("Share dialog link points at the file page", link === `${BASE}/f/${up.body.id}`, link);
+    const qr = QRCode.create(link, {}); const n = qr.modules.size, total = n + 2; // margin 1
+    const grid = await p.$eval('img[alt^="QR code"]', async (img, total) => {
+      await img.decode(); const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext("2d"); g.drawImage(img, 0, 0); const cell = c.width / total, out = [];
+      for (let y = 1; y < total - 1; y++) for (let x = 1; x < total - 1; x++) { const d = g.getImageData(Math.floor((x + 0.5) * cell), Math.floor((y + 0.5) * cell), 1, 1).data; out.push(d[0] < 128 ? 1 : 0); }
+      return out;
+    }, total);
+    const expected = Array.from(qr.modules.data);
+    const diff = expected.reduce((s, v, i) => s + (v !== grid[i] ? 1 : 0), 0);
+    check("QR image decodes to exactly the share link (module-by-module match)", grid.length === expected.length && diff === 0, `${n}x${n}, ${diff} differing modules`);
+    await p.browserContext().close();
+  });
+
+  // ---------- Rich text, code block, link, YouTube embed
+  await step("Rich text", async () => {
+    const RN = `audit-rich-${uid()}`;
+    const p = await newPage(browser);
+    await openNote(p, RN); await p.click(editorSel);
+    await p.keyboard.down("Control"); await p.keyboard.press("KeyB"); await p.keyboard.up("Control");
+    await p.keyboard.type("bold words"); await p.keyboard.down("Control"); await p.keyboard.press("KeyB"); await p.keyboard.up("Control");
+    await p.keyboard.press("Enter"); await p.keyboard.type("```"); await p.keyboard.press("Enter"); await p.keyboard.type("const x = 1;");
+    await sleep(800);
+    const r = await p.$eval(".ProseMirror", (e) => ({ strong: !!e.querySelector("strong"), pre: !!e.querySelector("pre code, pre") }));
+    check("Bold formatting (Ctrl+B) works", r.strong); check("Code block (```) works", r.pre);
+    await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown");
+    await p.evaluate(() => { const dt = new DataTransfer(); dt.setData("text/plain", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"); document.querySelector(".ProseMirror").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); });
+    await sleep(1500);
+    const yt = await p.$eval(".ProseMirror", (e) => !!e.querySelector('iframe[src*="youtube"], div[data-youtube-video]'));
+    check("Pasting a YouTube link embeds the video", yt);
+    await p.screenshot({ path: path.join(OUT, "rich-text.png") });
+    await p.browserContext().close();
+  });
+
+  // ---------- PWA
+  await step("PWA", async () => {
+    const m = await fetch(`${BASE}/manifest.webmanifest`); const mj = await m.json();
+    check("Manifest is valid with name, start_url, standalone and 192/512 icons", mj.name && mj.start_url && mj.display === "standalone" && ["192x192", "512x512"].every((s) => (mj.icons || []).some((i) => (i.sizes || "").includes(s))), `${mj.name} ${mj.display} ${(mj.icons || []).map((i) => i.sizes).join(",")}`);
+    const sw = await fetch(`${BASE}/sw.js`);
+    check("Service worker served with no-store", sw.status === 200 && /no-store/.test(sw.headers.get("cache-control") || ""), sw.headers.get("cache-control"));
+    const p = await newPage(browser);
+    await openNote(p, `audit-pwa-${uid()}`); await sleep(2500);
+    const reg = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return r ? (r.active || r.installing || r.waiting)?.scriptURL || "registered" : null; });
+    check("Service worker registers on a note page", !!reg, reg || "none (may register only on install/notifications)");
+    await p.browserContext().close();
+  });
+
+  // ---------- Admin (sandbox credentials only)
+  await step("Admin", async () => {
+    const pg = await fetch(`${BASE}${ADMIN_PATH}`);
+    check("Admin page loads at its configured path", pg.status === 200, pg.status);
+    check("Admin page is noindex", /noindex/.test((pg.headers.get("x-robots-tag") || "") + (await pg.text())), pg.headers.get("x-robots-tag") || "meta");
+    const bad = await fetch(`${BASE}${ADMIN_PATH}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "nope" }) });
+    check("Admin login refuses a wrong password", bad.status === 401, bad.status);
+    const noauth = await fetch(`${BASE}${ADMIN_PATH}/api/stats`);
+    check("Admin API refuses requests without a session", noauth.status === 401 || noauth.status === 403, noauth.status);
+    const good = await fetch(`${BASE}${ADMIN_PATH}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: ADMIN_PW }) });
+    const cookie = (good.headers.get("set-cookie") || "").split(";")[0];
+    const stats = await fetch(`${BASE}${ADMIN_PATH}/api/stats`, { headers: { cookie } });
+    check("Admin login works and the session can read stats", good.status === 200 && stats.status === 200, `${good.status}/${stats.status}`);
+    const rb = await (await fetch(`${BASE}/robots.txt`)).text(); const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
+    check("Admin path is not listed in robots.txt or the sitemap", !rb.includes("sbx-admin") && !sm.includes("sbx-admin"));
+  });
+} finally {
+  await browser.close();
+  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 2));
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed} passed, ${failed} failed`);
+}

@@ -1,0 +1,25 @@
+PASS rule paths (14) == PUBLIC_PAGES (14)
+PASS "What gets cached" list == rule paths
+PASS rule: exact host shareanything.top
+PASS rule: GET and HEAD only
+PASS rule: empty query string only
+PASS rule: exact paths (no wildcards/starts_with/contains)
+PASS excluded: /new not in the rule
+PASS excluded: /start not in the rule
+PASS excluded: /f/ not in the rule
+PASS excluded: /api/ not in the rule
+PASS excluded: /socket.io/ not in the rule
+PASS excluded: /sw.js not in the rule
+PASS excluded: /sa-control-room not in the rule
+PASS excluded: /healthz not in the rule
+PASS excluded: /_next/ not in the rule
+PASS no public page path could be a note id clash (all reserved)
+PASS sitemap is built from PUBLIC_PAGES
+PASS purge rejects query strings
+PASS purge pins the origin to https://shareanything.top
+PASS zone id passed in both purge steps (2)
+PASS token from secrets in both purge steps
+PASS cache flag from vars in both purge steps
+PASS token scope documented as Zone → Cache Purge → Purge on shareanything.top only
+
+23 passed, 0 failed

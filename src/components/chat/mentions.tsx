@@ -75,7 +75,7 @@ export function MentionPicker({
             }`}
           >
             {everyone ? (
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-white" aria-hidden>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent" aria-hidden>
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
                   <circle cx="9" cy="7" r="4" />
@@ -184,7 +184,7 @@ export function MessageText({
             key={index}
             title={user.id === EVERYONE_ID ? "Everyone was mentioned" : isMe ? "You were mentioned" : `Mentioned ${user.name}`}
             className={`rounded-md px-1 font-semibold ${
-              mine ? "bg-white/20 text-white" : isMe ? "bg-accent text-white" : "bg-accent-soft text-accent"
+              mine ? "bg-white/20 text-on-accent" : isMe ? "bg-accent text-on-accent" : "bg-accent-soft text-accent"
             }`}
           >
             {part}

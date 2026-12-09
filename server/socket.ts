@@ -87,6 +87,7 @@ import {
   updateGroup,
   visibilityFor,
 } from "./chat-meta";
+import { clientIp } from "./client-ip";
 
 type SocketData = {
   access: Set<string>;
@@ -420,13 +421,9 @@ export function attachSocketServer(httpServer: HttpServer) {
     socket.data.timers = new Map();
     socket.data.looking = new Map();
     socket.data.chatIds = new Map();
-    // Only trust X-Forwarded-For behind your own reverse proxy (TRUST_PROXY=1); otherwise
-    // anyone could send a fake one to dodge the unlock rate limit.
-    const forwarded =
-      process.env.TRUST_PROXY === "1"
-        ? (socket.handshake.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim()
-        : undefined;
-    const clientKey = forwarded || socket.handshake.address;
+    // The visitor's address for the unlock rate limit: only what our own proxy wrote counts (see client-ip.ts),
+    // so nobody can send a fake forwarded header to dodge it.
+    const clientKey = clientIp(socket.handshake.headers, socket.handshake.address);
 
     // Before a name is used: blocked words aren't allowed in names.
     socket.on("name:check", (input: { name?: unknown }, ack: unknown) => {

@@ -1,0 +1,185 @@
+// Captures real screenshots of ShareAnything and checks the main features end to end.
+// Usage: node run.mjs <baseUrl> <outDir>
+import { createRequire } from "node:module";
+import path from "node:path";
+import fs from "node:fs";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+
+const BASE = process.argv[2] || "http://127.0.0.1:3998";
+const OUT = process.argv[3] || "raw";
+const SAMPLES = path.resolve("samples");
+const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const NOTE = `weekend-trip-${Date.now().toString(36).slice(-4)}`;
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function newPage(browser, { width = 1440, height = 900, scale = 2, mobile = false } = {}) {
+  const ctx = await browser.createBrowserContext();
+  await ctx.overridePermissions(BASE, ["notifications", "clipboard-read", "clipboard-write"]).catch(() => {});
+  const page = await ctx.newPage();
+  await page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }]);
+  return page;
+}
+const editor = (p) => p.waitForSelector('[contenteditable="true"].ProseMirror, .ProseMirror[contenteditable="true"]', { timeout: 20000 });
+async function openTab(p, label) {
+  const [btn] = await p.$$(`xpath/.//button[.//*[normalize-space(text())="${label}"]]`);
+  if (!btn) throw new Error(`tab ${label} not found`);
+  await btn.click();
+  await sleep(700);
+}
+async function shot(p, name, opts = {}) { await sleep(500); await p.screenshot({ path: path.join(OUT, `${name}.png`), ...opts }); console.log("shot", name); }
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--no-first-run", "--hide-scrollbars", ...(process.env.MAP_HOST ? [`--host-resolver-rules=MAP ${process.env.MAP_HOST} 127.0.0.1:3998`, `--unsafely-treat-insecure-origin-as-secure=http://${process.env.MAP_HOST}`] : [])] });
+try {
+  // ---- 1. Create a note via /new
+  const a = await newPage(browser);
+  const resp = await a.goto(`${BASE}/new`, { waitUntil: "domcontentloaded" });
+  check("GET /new redirects to a fresh note", /\/[a-z0-9]{6,}$/i.test(a.url()) && resp.ok(), a.url().replace(BASE, ""));
+
+  // ---- 2. Edit a named demo note
+  await a.goto(`${BASE}/${NOTE}`, { waitUntil: "networkidle2" });
+  const ed = await editor(a);
+  await sleep(800);
+  await a.click('input[placeholder="Untitled note"]');
+  await a.keyboard.type("Weekend trip to the hills");
+  await ed.click();
+  await a.keyboard.type("## Packing list\n");
+  await a.keyboard.type("- Rain jacket and a warm layer\nWalking shoes\nPower bank and charger\nWater bottle\n\n");
+  await a.keyboard.type("## Plan\n");
+  await a.keyboard.type("Train leaves Saturday at 08:00. Lunch by the lake, then the ridge walk if the weather holds. Add anything you think we're missing.");
+  await sleep(1500);
+  const docText = await a.$eval(".ProseMirror", (el) => el.innerText);
+  check("Typing in the editor works (headings and list via shortcuts)", docText.includes("Packing list") && docText.includes("Rain jacket"));
+
+  // ---- 3. Live collaboration: a second browser sees the text and its edits come back
+  const b = await newPage(browser);
+  await b.goto(`${BASE}/${NOTE}`, { waitUntil: "networkidle2" });
+  const edB = await editor(b);
+  await b.waitForFunction(() => document.querySelector(".ProseMirror")?.innerText.includes("Rain jacket"), { timeout: 15000 }).then(() => check("Second browser receives the note live", true)).catch(() => check("Second browser receives the note live", false));
+  await edB.click();
+  await b.keyboard.down("Control"); await b.keyboard.press("End"); await b.keyboard.up("Control");
+  await b.keyboard.type(" Booked the guest house for Saturday night.");
+  await a.waitForFunction(() => document.querySelector(".ProseMirror")?.innerText.includes("guest house"), { timeout: 15000 }).then(() => check("Edits from the second browser appear in the first", true)).catch(() => check("Edits from the second browser appear in the first", false));
+  await sleep(1200);
+  await shot(a, "note-editor-desktop");
+  await shot(b, "collab-second-window");
+
+  // ---- 4. Chat
+  await openTab(a, "Chat");
+  await a.type('input[placeholder="Your name"]', "Asha");
+  await a.click('button[type="submit"]');
+  await a.waitForSelector('textarea[placeholder^="Message"], input[placeholder^="Message"]', { timeout: 10000 });
+  await openTab(b, "Chat");
+  await b.type('input[placeholder="Your name"]', "Sam");
+  await b.click('button[type="submit"]');
+  const msgSel = 'textarea[placeholder^="Message"], input[placeholder^="Message"]';
+  await b.waitForSelector(msgSel);
+  await a.type(msgSel, "I added the packing list. Can you check the train times?"); await a.keyboard.press("Enter"); await sleep(600);
+  await b.type(msgSel, "Done, 08:00 works. I'll bring the power bank."); await b.keyboard.press("Enter");
+  await a.waitForFunction(() => document.body.innerText.includes("08:00 works"), { timeout: 10000 }).then(() => check("Chat messages reach the other person", true)).catch(() => check("Chat messages reach the other person", false));
+  await a.type(msgSel, "Perfect, see you at the station."); await a.keyboard.press("Enter");
+  await sleep(1200);
+  await a.mouse.click(5, 5);
+  await sleep(4500);
+  await shot(a, "chat-panel");
+
+  // ---- 5. Files: upload an image and a PDF, create a code snippet
+  await openTab(a, "Files");
+  const uploaded = [];
+  a.on("response", async (r) => { if (/\/api\/notes\/[^/]+\/files\/?$/.test(r.url()) && r.request().method() === "POST") { try { uploaded.push(await r.json()); } catch {} } });
+  const inputs = await a.$$('input[type="file"]');
+  let fileInput = null;
+  for (const i of inputs) { if (await i.evaluate((el) => !!el.closest("main, section, div") && !el.closest("form"))) fileInput = i; }
+  fileInput = fileInput || inputs[inputs.length - 1];
+  await fileInput.uploadFile(path.join(SAMPLES, "hill-trail.jpg"), path.join(SAMPLES, "trip-itinerary.pdf"));
+  await a.waitForFunction(() => document.body.innerText.includes("trip-itinerary"), { timeout: 20000 }).then(() => check("File upload (image + PDF) appears in the Files tab", true)).catch(() => check("File upload (image + PDF) appears in the Files tab", false));
+  await a.click('::-p-aria(New snippet)');
+  await a.waitForSelector('[role="dialog"] textarea, [role="dialog"] [placeholder="Paste or write code…"]');
+  await a.focus('[role="dialog"] input');
+  await a.keyboard.down("Control"); await a.keyboard.press("KeyA"); await a.keyboard.up("Control");
+  await a.keyboard.press("Backspace");
+  await a.type('[role="dialog"] input', "packing-check");
+  await a.select('[role="dialog"] select', "py");
+  await a.type('[role="dialog"] [placeholder="Paste or write code…"]', 'items = ["rain jacket", "walking shoes", "power bank"]\nfor item in items:\n    print(f"[ ] {item}")\n');
+  await a.click('::-p-aria(Save & share)');
+  await sleep(1500);
+  // The snippet save may open its share dialog; capture it if it did.
+  const dialogOpen = await a.$('[role="dialog"]');
+  if (dialogOpen) { await shot(a, "snippet-share-dialog"); await a.keyboard.press("Escape"); await sleep(500); }
+  await a.waitForFunction(() => document.body.innerText.includes("packing-check"), { timeout: 10000 }).then(() => check("Code snippet is created", true)).catch(() => check("Code snippet is created", false));
+  await sleep(1500);
+  await shot(a, "files-tab");
+
+  // ---- 6. File share page, QR and download
+  await sleep(1000);
+  const stored = JSON.parse(fs.readFileSync(`${process.env.DATA_ROOT || "D:/New folder/ShareAnything/.data"}/notes/${NOTE}.files.json`, "utf8"));
+  uploaded.push(...stored);
+  const file = stored.find((f) => /itinerary/.test(f.name));
+  check("Uploaded files are stored with ids", stored.length >= 3, stored.map((f) => f.name).join(", "));
+  if (file?.id) {
+    const raw = await a.evaluate(async (id) => { const r = await fetch(`/api/files/${id}/raw`); const b = await r.arrayBuffer(); return { status: r.status, type: r.headers.get("content-type"), size: b.byteLength }; }, file.id);
+    check("File download returns the file", raw.status === 200 && raw.size > 1000, `${raw.status} ${raw.type} ${raw.size} bytes`);
+    const share = await newPage(browser);
+    const sr = await share.goto(`${BASE}/f/${file.id}`, { waitUntil: "networkidle2" });
+    check("Existing file share page returns 200", sr.status() === 200, String(sr.status()));
+    const robots = await share.$eval('meta[name="robots"]', (m) => m.content).catch(() => "");
+    check("File share page is noindex", /noindex/.test(robots), robots);
+    const [shareBtn] = await share.$$('xpath/.//button[contains(normalize-space(.),"Share")]');
+    if (shareBtn) { await shareBtn.click(); await share.waitForSelector('img[alt^="QR code"]', { timeout: 8000 }).then(() => check("QR code shows in the share dialog", true)).catch(() => check("QR code shows in the share dialog", false)); }
+    await shot(share, "file-share-qr");
+    await share.browserContext().close();
+  }
+  const imageFile = uploaded.map((u) => u.file || u).find((f) => f && /hill/.test(f.name || ""));
+  if (imageFile?.id) {
+    const pv = await newPage(browser);
+    await pv.goto(`${BASE}/f/${imageFile.id}`, { waitUntil: "networkidle2" });
+    await shot(pv, "file-share-page");
+    await pv.browserContext().close();
+  }
+
+  // ---- 7. Mobile view of the note (document tab)
+  const m = await newPage(browser, { width: 390, height: 844, scale: 3, mobile: true });
+  await m.setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36");
+  await m.goto(`${BASE}/${NOTE}`, { waitUntil: "networkidle2" });
+  await editor(m); await sleep(1500);
+  check("Note opens on a phone-size screen", (await m.$eval(".ProseMirror", (el) => el.innerText)).includes("Packing list"));
+  await shot(m, "mobile-note");
+  await m.browserContext().close();
+
+  // ---- 8. Password protection, lock screen in another browser, unlock
+  await openTab(a, "Document");
+  await a.click('::-p-aria(Password protect)');
+  await a.waitForSelector('input[type="password"]');
+  await a.type('input[type="password"]', "demo-pass-2026");
+  const relock = await a.$('::-p-aria(Lock again after: Never)');
+  if (relock) { await relock.click(); await sleep(500); await shot(a, "password-dialog-relock"); const [opt] = await a.$$('xpath/.//*[@role="option" and contains(normalize-space(.),"1 hour")]'); if (opt) { await opt.click(); check("Re-lock period can be chosen (1 hour)", true); } else { check("Re-lock period can be chosen (1 hour)", false, "option not found"); await a.keyboard.press("Escape"); } }
+  await shot(a, "password-dialog");
+  await a.click('::-p-aria(Protect note)');
+  await sleep(1500);
+  const c = await newPage(browser);
+  await c.goto(`${BASE}/${NOTE}`, { waitUntil: "networkidle2" });
+  await sleep(2000);
+  const lockedText = await c.evaluate(() => document.body.innerText);
+  check("Protected note hides content from a new visitor", !lockedText.includes("Rain jacket") && /password/i.test(lockedText));
+  check("Protected note hides its file list and chat from a new visitor", !lockedText.includes("trip-itinerary") && !lockedText.includes("08:00 works"));
+  await shot(c, "password-locked");
+  await c.type('input[type="password"]', "demo-pass-2026"); await c.keyboard.press("Enter");
+  await c.waitForFunction(() => document.querySelector(".ProseMirror")?.innerText.includes("Rain jacket"), { timeout: 15000 }).then(() => check("Correct password unlocks the note", true)).catch(() => check("Correct password unlocks the note", false));
+  const uploadLocked = await c.evaluate(async (id) => { const r = await fetch(`/api/notes/${id}/files`, { method: "POST", body: new FormData() }); return r.status; }, NOTE);
+  check("Uploading to a protected note without unlocking is refused", uploadLocked >= 400 && uploadLocked !== 405, String(uploadLocked));
+  await c.browserContext().close();
+
+  // ---- 9. Notifications control is present (permission prompts can't be granted headless)
+  const bell = await a.$('button[aria-label*="otification"], button[title*="otification"]');
+  check("Notifications button is present", !!bell);
+} catch (e) {
+  check("Script ran to the end", false, String(e && e.stack || e).slice(0, 400));
+} finally {
+  await browser.close();
+  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify({ note: NOTE, results }, null, 2));
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed} passed, ${failed} failed`);
+}

@@ -18,7 +18,7 @@ function LockIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
 function Badge({ count }: { count?: number }) {
   if (!count) return null;
   return (
-    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white tabular-nums" aria-label={`${count} unread`}>
+    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-on-accent tabular-nums" aria-label={`${count} unread`}>
       {count > 99 ? "99+" : count}
     </span>
   );
@@ -130,7 +130,7 @@ function GroupDialog({
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 text-sm font-medium text-ink-muted transition hover:text-ink">
             Cancel
           </button>
-          <button type="submit" disabled={saving} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-50">
+          <button type="submit" disabled={saving} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-50">
             {saving ? "Saving…" : group ? "Save" : "Create group"}
           </button>
         </div>
@@ -172,7 +172,7 @@ function SettingsDialog({ settings, onSave, onClose }: { settings: ChatSettings;
               if (problem) setError(problem);
               else onClose();
             }}
-            className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:opacity-50"
+            className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-105 disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save"}
           </button>

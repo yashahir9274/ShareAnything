@@ -1,0 +1,110 @@
+// Final accessibility check after the contrast fix, against the built app (sandbox).
+// 1. Reads the live theme tokens in light and dark and computes WCAG ratios for normal / hover / disabled.
+// 2. Measures every rendered coral element and sidebar hint (computed colours, effective background).
+// 3. Runs axe (WCAG 2.2 AA) on the app screens in light and dark, with an own chat message on screen.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import crypto from "node:crypto";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const axeSrc = fs.readFileSync(require.resolve("../lh/node_modules/axe-core/axe.min.js"), "utf8");
+const BASE = process.argv[2] || "http://127.0.0.1:3998";
+const id = () => crypto.randomBytes(4).toString("hex");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const parse = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { rgb: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
+const hexTo = (h) => { let s = h.trim().replace("#", ""); if (s.length === 3) s = s.replace(/./g, "$&$&"); return s.match(/../g).map((x) => parseInt(x, 16)); };
+const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const over = (fg, a, bg) => fg.map((v, i) => v * a + bg[i] * (1 - a));
+const bright = (c, k) => c.map((v) => Math.min(255, v * k));
+let fails = 0;
+const row = (label, r, need = 4.5, exempt = false) => {
+  const ok = r >= need; if (!ok && !exempt) fails++;
+  console.log(`  ${label.padEnd(70)} ${r.toFixed(2)}:1  ${ok ? "PASS" : exempt ? "below 3:1 (exempt: disabled control, WCAG 1.4.3)" : "FAIL"}`);
+};
+
+const browser = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: "new" });
+const f = await (await fetch(`${BASE}/api/notes/a11y-f-${id()}/files`, { method: "PUT", body: Buffer.from("print('hi')\n"), headers: { "content-type": "text/plain", "x-file-name": "hi.py" } })).json();
+const NOTE = `a11y-final-${id()}`;
+
+for (const scheme of ["light", "dark"]) {
+  console.log(`\n================ ${scheme.toUpperCase()} ================`);
+  const ctx = await browser.createBrowserContext(); const p = await ctx.newPage();
+  await p.setViewport({ width: 1280, height: 900 });
+  await p.evaluateOnNewDocument((s) => { try { localStorage.setItem("theme", s); localStorage.setItem("shareanything:theme", s); } catch {} }, scheme);
+  await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: "reduce" }]);
+  await p.goto(`${BASE}/${NOTE}`, { waitUntil: "networkidle2" }); await sleep(1500);
+  const theme = await p.evaluate(() => document.documentElement.dataset.theme || document.documentElement.className);
+  const tok = await p.evaluate(() => { const s = getComputedStyle(document.documentElement); return Object.fromEntries(["--accent", "--on-accent", "--ink-muted", "--surface", "--paper"].map((k) => [k, s.getPropertyValue(k).trim()])); });
+  console.log(`page theme: ${theme}; tokens: ${JSON.stringify(tok)}`);
+  const A = hexTo(tok["--accent"]), O = hexTo(tok["--on-accent"]), M = hexTo(tok["--ink-muted"]), S = hexTo(tok["--surface"]), P = hexTo(tok["--paper"]);
+  console.log("-- coral buttons (text-on-accent on --accent), from the live tokens");
+  row("normal", ratio(O, A));
+  row("hover (filter: brightness(1.05) on the whole button)", ratio(bright(O, 1.05), bright(A, 1.05)));
+  row("own chat bubble 'edited' label (text-on-accent/85)", ratio(over(O, 0.85, A), A));
+  row("install dialog link (text-accent-text on surface)", ratio(hexTo(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-text"))), S));
+  row("own message mention chip (bg-white/20 over coral)", ratio(O, over([255, 255, 255], 0.2, A)));
+  for (const op of [0.6, 0.5, 0.4]) row(`disabled, opacity ${op} over the surface`, ratio(over(O, op, S), over(A, op, S)), 4.5, true);
+  row("button shape vs surface (WCAG 1.4.11 non-text, 3:1)", ratio(A, S), 3);
+  console.log("-- sidebar hints and file counts (text-ink-muted)");
+  row("on surface", ratio(M, S)); row("on paper (row hover)", ratio(M, P));
+
+  // Own chat message, so the coral bubble is on screen.
+  const [chat] = await p.$$('xpath/.//button[.//*[normalize-space(text())="Chat"]]');
+  if (chat) { await chat.click(); await sleep(900); }
+  const box = await p.$("textarea, [contenteditable=true][aria-label*='essage' i]");
+  if (box) { await box.click(); await p.keyboard.type("Contrast check @all"); await p.keyboard.press("Enter"); await sleep(1200); }
+
+  const measure = async (label) => {
+    const items = await p.evaluate(() => {
+      // Any CSS colour (oklab, color-mix…) → "rgba(r, g, b, a)" through a 1×1 canvas.
+      const cv = document.createElement("canvas"); cv.width = cv.height = 1; const g = cv.getContext("2d", { willReadFrequently: true });
+      const toRgba = (c) => { g.clearRect(0, 0, 1, 1); g.fillStyle = "#000"; g.fillStyle = c; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return `rgba(${d[0]}, ${d[1]}, ${d[2]}, ${(d[3] / 255).toFixed(3)})`; };
+      // Effective background: composite translucent layers down to the first opaque one (page default white/dark).
+      const bgOf = (el) => {
+        const layers = [];
+        for (let e = el; e; e = e.parentElement) { const c = toRgba(getComputedStyle(e).backgroundColor); const a = Number(c.match(/[\d.]+\)$/)[0].slice(0, -1)); if (a > 0) { layers.push(c); if (a >= 0.999) break; } }
+        let base = [255, 255, 255];
+        if (!layers.length || Number(layers[layers.length - 1].match(/[\d.]+\)$/)[0].slice(0, -1)) < 0.999) base = getComputedStyle(document.documentElement).colorScheme.includes("dark") ? [13, 19, 27] : [255, 255, 255];
+        for (const c of layers.reverse()) { const m = c.match(/[\d.]+/g).map(Number); base = base.map((v, i) => m[i] * m[3] + v * (1 - m[3])); }
+        return `rgb(${base.map(Math.round).join(", ")})`;
+      };
+      const out = [];
+      const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+      for (const el of document.querySelectorAll(".bg-accent, .text-ink-muted")) {
+        if (!vis(el) || !el.textContent.trim()) continue;
+        const cs = getComputedStyle(el);
+        out.push({ kind: el.classList.contains("bg-accent") ? "coral" : "muted", text: el.textContent.trim().slice(0, 28), color: toRgba(cs.color), bg: bgOf(el), opacity: cs.opacity, disabled: !!el.closest(":disabled") });
+      }
+      return out;
+    });
+    let n = 0, worst = 99, worstTxt = "";
+    for (const it of items) {
+      const c = parse(it.color), b = parse(it.bg); const fg = over(c.rgb, c.a, b.rgb); const r = ratio(fg, b.rgb);
+      if (it.disabled) continue; n++;
+      if (r < worst) { worst = r; worstTxt = `${it.kind} "${it.text}" ${it.color} on ${it.bg}`; }
+      if (r < 4.5) { fails++; console.log(`  FAIL ${label}: ${it.kind} "${it.text}" ${r.toFixed(2)}:1`); }
+    }
+    console.log(`  ${label}: measured ${n} coral/hint elements on screen, lowest ${worst.toFixed(2)}:1 (${worstTxt})`);
+  };
+  console.log("-- rendered elements (computed colours)");
+  await measure("note: Chat (own message)");
+  const [files] = await p.$$('xpath/.//button[.//*[normalize-space(text())="Files"]]'); if (files) { await files.click(); await sleep(900); await measure("note: Files"); }
+  const [doc] = await p.$$('xpath/.//button[.//*[normalize-space(text())="Document"]]'); if (doc) { await doc.click(); await sleep(900); await measure("note: Document"); }
+
+  console.log("-- axe WCAG 2.2 AA");
+  const screens = [["note: Document", null, null], ["note: Chat", null, "Chat"], ["note: Files", null, "Files"], ["file page (code)", `${BASE}/f/${f.id}`, null], ["start", `${BASE}/start`, null]];
+  for (const [name, url, tab] of screens) {
+    if (url) { await p.goto(url, { waitUntil: "networkidle2" }); await sleep(1500); }
+    if (tab) { const [b] = await p.$$(`xpath/.//button[.//*[normalize-space(text())="${tab}"]]`); if (b) { await b.click(); await sleep(900); } }
+    await p.evaluate(axeSrc);
+    const res = await p.evaluate(() => window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } }));
+    if (res.violations.length) fails++;
+    console.log(`  ${name.padEnd(18)} axe violations=${res.violations.length}${res.violations.map((v) => `\n    ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`).join("")}`);
+  }
+  await ctx.close();
+}
+await browser.close();
+console.log(`\n${fails ? `${fails} FAILURE(S)` : "ALL PASS"}`);
+process.exit(fails ? 1 : 0);

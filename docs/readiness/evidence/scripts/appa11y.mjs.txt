@@ -1,0 +1,35 @@
+// axe (WCAG 2.2 AA) + overflow on the app screens: note editor (each tab), lock screen, file page.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import crypto from "node:crypto";
+const require = createRequire(import.meta.url);
+const puppeteer = require("../lh/node_modules/puppeteer-core");
+const { io } = require("D:/New folder/ShareAnything/node_modules/socket.io-client");
+const axeSrc = fs.readFileSync(require.resolve("../lh/node_modules/axe-core/axe.min.js"), "utf8");
+const BASE = process.argv[2] || "http://127.0.0.1:3998";
+const id = () => crypto.randomBytes(4).toString("hex");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: "new" });
+// a locked note and a file
+const LOCK = `a11y-lock-${id()}`;
+const s = io(BASE, { transports: ["websocket"] }); await new Promise((r) => s.on("connect", r));
+await new Promise((r) => s.emit("note:join", { noteId: LOCK, userId: `u${id()}` }, r));
+await new Promise((r) => s.emit("note:set-password", { noteId: LOCK, password: "x1", secret: `s${id()}${id()}${id()}` }, r)); s.close();
+const f = await (await fetch(`${BASE}/api/notes/a11y-f-${id()}/files`, { method: "PUT", body: Buffer.from("print('hi')\n"), headers: { "content-type": "text/plain", "x-file-name": "hi.py" } })).json();
+const NOTE = `a11y-note-${id()}`;
+for (const [w, h, mobile] of [[360, 780, true], [1280, 900, false]]) {
+  const ctx = await browser.createBrowserContext(); const p = await ctx.newPage();
+  await p.setViewport({ width: w, height: h, isMobile: mobile, hasTouch: mobile });
+  const screens = [["note: Document", `${BASE}/${NOTE}`, null], ["note: Chat", null, "Chat"], ["note: Files", null, "Files"], ["lock screen", `${BASE}/${LOCK}`, null], ["file page (code)", `${BASE}/f/${f.id}`, null], ["start", `${BASE}/start`, null]];
+  for (const [name, url, tab] of screens) {
+    if (url) { await p.goto(url, { waitUntil: "networkidle2" }); await sleep(1500); }
+    if (tab) { const [b] = await p.$$(`xpath/.//button[.//*[normalize-space(text())="${tab}"]]`); if (b) { await b.click(); await sleep(900); } else { console.log(`${w} ${name}: tab not found`); continue; } }
+    await p.evaluate(axeSrc);
+    const res = await p.evaluate(() => window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } }));
+    const over = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    if (process.env.DETAIL) for (const v of res.violations) for (const n of v.nodes.slice(0,3)) console.log(`  DETAIL ${w} ${name} ${v.id}: ${n.html.slice(0,160).replace(/s+/g," ")} :: ${(n.any[0]||n.all[0]||{}).message||""}`.slice(0,420));
+    console.log(`${w}px ${name.padEnd(18)} axe=${res.violations.length} overflowX=${over}${res.violations.map((v) => `\n    ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`).join("")}`);
+  }
+  await ctx.close();
+}
+await browser.close();

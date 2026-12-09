@@ -1,0 +1,100 @@
+{
+  "note": "weekend-trip-9b4h",
+  "results": [
+    {
+      "name": "GET /new redirects to a fresh note",
+      "ok": true,
+      "detail": "/538joyug2w"
+    },
+    {
+      "name": "Typing in the editor works (headings and list via shortcuts)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Second browser receives the note live",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Edits from the second browser appear in the first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Chat messages reach the other person",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "File upload (image + PDF) appears in the Files tab",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Code snippet is created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Uploaded files are stored with ids",
+      "ok": true,
+      "detail": "hill-trail.jpg, trip-itinerary.pdf, packing-check.py"
+    },
+    {
+      "name": "File download returns the file",
+      "ok": true,
+      "detail": "200 application/pdf 63700 bytes"
+    },
+    {
+      "name": "Existing file share page returns 200",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "File share page is noindex",
+      "ok": true,
+      "detail": "noindex"
+    },
+    {
+      "name": "QR code shows in the share dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Note opens on a phone-size screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Re-lock period can be chosen (1 hour)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Protected note hides content from a new visitor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Protected note hides its file list and chat from a new visitor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Correct password unlocks the note",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Uploading to a protected note without unlocking is refused",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "Notifications button is present",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

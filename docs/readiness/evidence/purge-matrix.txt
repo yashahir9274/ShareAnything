@@ -1,0 +1,114 @@
+== Requested cases
+PASS   1 success
+PASS   2 401 (not retried)
+PASS   3 403 (not retried)
+PASS   4 429 (3 attempts, then fails)
+PASS   5 500 (3 attempts, then fails)
+PASS   6 malformed JSON (not retried)
+PASS   7 timeout (3 attempts, then fails)
+PASS   8 missing token, caching on
+PASS   9 missing zone id, caching on
+PASS  10 missing token, caching off (skip)
+== Cache on/off (unchanged behaviour)
+PASS  11 off, no token: skip
+PASS  12 off (false), no token: skip
+PASS  13 off, no token, in Actions: ::notice::
+PASS  14 on, no token, in Actions: ::error::
+PASS  15 on (TRUE), no token: fail
+PASS  16 off, no zone id: skip
+PASS  17 typo 'ture': fail
+PASS  18 off, token set, all good: purge
+PASS  19 zone id malformed: fail
+PASS  20 token with newline: fail
+PASS  21 PURGE_RETRY_DELAY=31: fail
+PASS  22 PURGE_RETRY_DELAY=abc: fail
+== PUBLIC_URL
+PASS  23 exact origin
+PASS  24 trailing slash
+PASS  25 reject https://evil.example
+PASS  26 reject http://shareanything.top
+PASS  27 reject https://shareanything.top.evil.com
+PASS  28 reject https://shareanything.yashkumarram.com
+PASS  29 reject https://shareanything.top/x
+PASS  30 reject https://shareanything.top:443
+PASS  31 reject https://shareanything.top/?x=1
+PASS  32 bad PUBLIC_URL, cache off, no token
+== Sitemap XML structure
+PASS  33 real production sitemap (9 URLs)
+PASS  34 extension namespaces, comments, whitespace
+PASS  35 wrong namespace (0.84)
+PASS  36 no namespace
+PASS  37 stray element under urlset
+PASS  38 two <loc> in one <url>
+PASS  39 <url> without <loc>
+PASS  40 unknown sitemap child
+PASS  41 <loc> with child elements
+PASS  42 <loc> outside the namespace
+PASS  43 entity expansion
+PASS  44 external DOCTYPE
+PASS  45 two root elements
+PASS  46 truncated XML
+PASS  47 HTML instead of sitemap
+PASS  48 sitemap index
+PASS  49 empty urlset
+== Sitemap URL checks (nothing purged on any rejection)
+PASS  50 reject ext
+PASS  51 reject http
+PASS  52 reject cred
+PASS  53 reject userinfo
+PASS  54 reject port
+PASS  55 reject frag
+PASS  56 reject space
+PASS  57 reject unicode
+PASS  58 reject sub
+PASS  59 reject lookalike
+PASS  60 reject js
+PASS  61 reject emptyloc
+PASS  62 reject pct
+PASS  63 reject brokenurl
+PASS  64 reject upper
+PASS  65 reject query
+PASS  66 reject qmark
+PASS  67 reject rootq
+PASS  68 duplicates removed
+PASS  69 65 URLs + 3 -> 3 batches (30,30,8)
+== Cloudflare replies
+PASS  70 success:false
+PASS  71 success:"true" (string)
+PASS  72 success:1
+PASS  73 no success field
+PASS  74 success only nested
+PASS  75 JSON array
+PASS  76 HTML reply
+PASS  77 empty reply
+PASS  78 bare text '"success":true'
+PASS  79 HTTP 400: not retried
+PASS  80 HTTP 500 saying success:true: retried, fails
+PASS  81 2nd of 3 batches refused: reports progress
+== Retries and their bounds
+PASS  82 503, 503, then 200: default delays 3 s, 6 s
+PASS  83 520 (Cloudflare 5xx) then 200
+PASS  84 502 every time: 3 attempts
+PASS  85 timeout then 200
+PASS  86 DNS failure: retried, fails
+PASS  87 connection refused: retried, fails
+PASS  88 TLS handshake (35): retried, fails
+PASS  89 bad certificate (60): not retried
+PASS  90 sitemap 503 then 200
+PASS  91 sitemap 503 every time: fails
+PASS  92 sitemap 404: not retried
+PASS  93 sitemap 301: not followed
+PASS  94 sitemap refused every time
+PASS  95 sitemap too large (63): not retried
+PASS  96 120 s retry budget across the run
+== Retry-After forms
+PASS  97 seconds: 7
+PASS  98 seconds: 999 capped at 30
+PASS  99 huge integer capped at 30
+PASS 100 HTTP date 25 s ahead: waits the time left
+PASS 101 HTTP date in the past: 0 s
+PASS 102 HTTP date far ahead: capped at 30
+PASS 103 unreadable value: normal backoff
+PASS 104 honoured on a 500 too
+
+104 passed, 0 failed, 104 total

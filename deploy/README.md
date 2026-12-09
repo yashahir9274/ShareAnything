@@ -46,9 +46,19 @@ When something fails, `blue-green.sh` says which slot is live on its last line (
 - **After the switch** (tunnel start, router health check): nginx has confirmed the new slot, so it's recorded as live,
   the old slot keeps running, and nothing is switched back automatically: `LIVE SLOT: <new> (confirmed by the router)`.
   Roll back if needed.
-- **Unconfirmed**: if nginx can't say which slot it serves after a reload, nothing is stopped or rolled back
-  (`LIVE SLOT: UNKNOWN`), and further deploys and rollbacks refuse until the router answers again. `status` shows what
-  the router serves.
+- **Unconfirmed**: if nginx can't say which slot it serves after a reload, nothing is stopped or rolled back, both
+  images are kept, and the run ends with `LIVE SLOT: UNKNOWN`.
+
+Before anything changes, the script writes a recovery journal, `.bluegreen/pending`: the operation, the old and new
+slot, the new image tag and the tag it replaces. A clean run deletes it. If a run is cut off (SSH drop, server restart,
+`kill`) or the switch couldn't be confirmed, the journal stays, and the next deploy, rollback or `recover` settles it
+first by asking the router:
+
+- router serves the **new** slot → the new tag is kept and the new slot is recorded as live;
+- router serves the **old** slot (or is down and `upstream.conf` still names the old slot) → the old tag is put back,
+  the half-started slot is stopped, and the old slot stays live;
+- **can't tell** → nothing is changed and every deploy and rollback refuses until you settle it. Check which slot is
+  really serving (`status`, `docker compose -f compose.prod.yml ps`, the site itself), then run `recover <slot>`.
 
 The script asks nginx itself: `.bluegreen/upstream.conf` includes a tiny server on `127.0.0.1:8099` inside the router
 container (not reachable through the tunnel) that answers with the slot nginx has loaded.
@@ -58,6 +68,8 @@ Over SSH, from `/home/shareanytop/htdocs/shareanything.top`:
 ```bash
 bash deploy/production/blue-green.sh status     # which slot is live, which images
 bash deploy/production/blue-green.sh rollback   # switch back to the previous slot (no rebuild)
+bash deploy/production/blue-green.sh recover    # settle an interrupted or unconfirmed switch (reads .bluegreen/pending)
+bash deploy/production/blue-green.sh recover green   # same, after you've checked yourself that green is serving
 # Edge caching on (CLOUDFLARE_CACHE_ENABLED=true)? A rollback over SSH does NOT purge the cache. Purge right after,
 # from any machine with the purge token (or Cloudflare dashboard → Caching → Configuration → Purge Everything):
 CLOUDFLARE_PURGE_TOKEN=… CLOUDFLARE_ZONE_ID=ff0d901a6e940251b0a5e3090a1c90f1 bash deploy/production/cloudflare-purge.sh

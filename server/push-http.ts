@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { cleanSubscription, pushPublicKey, renewSubscription } from "./push";
+import { clientIp } from "./client-ip";
 
 /**
  * Plain HTTP push endpoints, for the service worker (it has no socket):
@@ -24,9 +25,7 @@ function send(res: ServerResponse, status: number, body: object) {
 }
 
 function clientAddress(req: IncomingMessage) {
-  const forwarded = req.headers["cf-connecting-ip"] ?? req.headers["x-forwarded-for"];
-  const value = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  return (value?.split(",")[0].trim() || req.socket.remoteAddress) ?? "unknown";
+  return clientIp(req.headers, req.socket.remoteAddress);
 }
 
 function tooMany(req: IncomingMessage) {

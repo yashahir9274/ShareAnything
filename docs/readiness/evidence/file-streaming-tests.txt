@@ -1,0 +1,17 @@
+Final round. Tested file: server/file-http.ts  sha256 867fedcbca49b4258497f4666bc9bfcfde9154252f6691aa51f0b8cd18e68b8a (working tree; hash identical before and after the run)
+Command: node test.mjs "D:/New folder/ShareAnything/server/file-http.ts"
+PASS  normal download: 200 with every byte  — 200 262144
+PASS  range request: 206 with 100 bytes  — 206 100
+PASS  HEAD: 200, no body  — 200
+PASS  revalidation: 304  — 304
+PASS  blob missing: 404, server still up  — 404 complete
+PASS  blob unreadable (EISDIR after stat): no crash, no hanging response  — 404 complete
+PASS  blob unreadable: answered 404 before any body was sent  — 404
+PASS  read error mid-download: connection closed (not left hanging), server still up  — request-error:ECONNRESET, 0 of 1048576 bytes
+PASS  client aborts a 40 MB download: server keeps serving, next download complete  — 41943040
+PASS  …and the aborted download's file handle was released (file can be deleted)
+PASS  file deleted mid-download: download finishes intact or closes cleanly, no crash, then 404  — complete, 20971520 bytes, deleted=true, then 404
+
+11 passed, 0 failed
+
+Same tests against the committed version (git show HEAD:server/file-http.ts): 8 passed, 3 failed (server crashes on EISDIR and on a mid-stream read error).

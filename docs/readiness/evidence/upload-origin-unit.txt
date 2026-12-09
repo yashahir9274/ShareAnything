@@ -1,0 +1,39 @@
+PASS  prod: valid origin  → allowed
+PASS  prod: valid origin + Sec-Fetch-Site same-origin  → allowed
+PASS  prod: origin with explicit :443  → allowed
+PASS  prod: origin in upper case  → allowed
+PASS  prod: www host via tunnel (optional hostname)  → allowed
+PASS  prod: missing Origin (curl/script)  → allowed
+PASS  prod: other site  → refused
+PASS  prod: look-alike suffix  → refused
+PASS  prod: look-alike prefix  → refused
+PASS  prod: http downgrade of our host  → refused
+PASS  prod: our host, other port  → refused
+PASS  prod: staging site trying to upload to production  → refused
+PASS  prod: Origin null (sandboxed iframe / privacy)  → refused
+PASS  prod: malformed Origin  → refused
+PASS  prod: garbage Origin  → refused
+PASS  prod: Origin with a path  → refused
+PASS  prod: Origin with credentials  → refused
+PASS  prod: non-http scheme  → refused
+PASS  prod: javascript: scheme  → refused
+PASS  prod: Sec-Fetch-Site cross-site, no Origin  → refused
+PASS  prod: Sec-Fetch-Site same-site (sibling subdomain)  → refused
+PASS  prod: Sec-Fetch-Site none (typed in / bookmark)  → allowed
+PASS  prod: duplicated Origin header, first valid  → allowed
+PASS  prod: forged Host + matching Origin (DNS rebinding style)  → allowed
+PASS  prod: Host with junk characters  → refused
+PASS  staging: valid origin  → allowed
+PASS  staging: CloudPanel passes an internal Host (127.0.0.1:3020): PUBLIC_URL still matches  → allowed
+PASS  staging: production origin refused  → refused
+PASS  proxy: X-Forwarded-Proto ignored without TRUST_PROXY  → refused
+PASS  proxy: X-Forwarded-Proto list, first value used  → allowed
+PASS  proxy: bogus X-Forwarded-Proto falls back to connection scheme  → allowed
+PASS  local dev: http://localhost:3000  → allowed
+PASS  local dev: phone on the LAN  → allowed
+PASS  local dev: IPv6 loopback  → allowed
+PASS  local dev: other local port refused  → refused
+PASS  direct TLS (no proxy): https origin  → allowed
+PASS  no Host header, origin not PUBLIC_URL  → refused
+
+37 passed, 0 failed

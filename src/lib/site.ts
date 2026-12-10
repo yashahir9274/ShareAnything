@@ -14,14 +14,14 @@ export const SITE_NAME = "ShareAnything";
 
 /** One sentence that says what ShareAnything is. Kept the same everywhere search engines and AI read it. */
 export const SITE_SUMMARY =
-  "ShareAnything is a free online notepad with no sign-up: pick a name, write, and share the link. People with the link can edit with you live, chat, and add files, and you can lock a note with a password.";
+  "ShareAnything is a free online notepad and file sharing tool with no sign-up: pick a name, write or drop in a file, and share the link. People with the link can edit with you live, chat, and add files, and you can lock a note with a password.";
 
 /**
  * The public pages, in the order they appear in the footer, sitemap and llms.txt.
  * `updated` is the sitemap's lastmod: change it only when that page's content changes, so search engines keep trusting it.
  */
 export const PUBLIC_PAGES = [
-  { path: "/", title: "Free online notepad you can share", summary: "What ShareAnything is and how to start a note.", updated: "2026-12-05" },
+  { path: "/", title: "Free online notepad you can share", summary: "What ShareAnything is and how to start a note.", updated: "2026-12-10" },
   { path: "/how-it-works", title: "How it works", summary: "Make a note, share its link, write together, add files, lock it.", updated: "2026-12-05" },
   { path: "/online-notepad", title: "Shared online notepad", summary: "Write together in real time from any browser, no account.", updated: "2026-12-05" },
   { path: "/online-clipboard", title: "Online clipboard", summary: "Paste text on one device and pick it up on another, using a note as a shared clipboard.", updated: "2026-12-05" },

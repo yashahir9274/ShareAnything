@@ -141,14 +141,14 @@ export default function HomePage() {
         <h1 className="max-w-[16ch] font-display text-[clamp(2.6rem,7.5vw,5.4rem)] leading-[0.98] tracking-tight text-ink">
           {/* The eyebrow is part of the H1 so the heading says what the product is, in the words people search. */}
           <span className="mb-4 block font-sans text-base font-semibold tracking-normal text-accent-text sm:text-lg">
-            Free online notepad<span className="sr-only">: </span>
+            Free online notepad and file sharing<span className="sr-only">: </span>
           </span>
           A notepad that lives at a link.
         </h1>
         <p className="mt-6 max-w-[58ch] text-[1.15rem] leading-8 text-ink-muted">
-          ShareAnything is a free online notepad with no sign-up. Write
-          something, send the link, and anyone who opens it can edit with you
-          live, chat, and add files.
+          ShareAnything is a free online notepad and file sharing tool with no
+          sign-up. Write something or drop in a file, send the link, and anyone
+          who opens it can edit with you live, chat, and add files.
         </p>
         <div className="mt-10 max-w-4xl">
           <AddressBar host={host} />
